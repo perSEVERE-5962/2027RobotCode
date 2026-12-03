@@ -11,6 +11,8 @@ import first.robot.subsystems.drive.io.GyroIOInputsAutoLogged;
 import first.robot.subsystems.drive.io.ModuleIOInputsAutoLogged;
 import first.robot.subsystems.drive.io.ModuleIOSpark;
 import first.robot.subsystems.drive.io.ModuleIOSparkSim;
+import first.robot.subsystems.drive.io.ModuleIOTalonFX;
+import first.robot.subsystems.drive.io.ModuleIOTalonFXSim;
 import first.robot.subsystems.vision.io.VisionIOInputsAutoLogged;
 import first.robot.subsystems.vision.io.VisionIOPhotonVision;
 import java.util.List;
@@ -44,14 +46,16 @@ class IoFactoryTest {
   }
 
   @Test
-  void compBotDoesNotGetSparkModules() {
+  void compBotGetsTalonModules() {
     var config = RobotConfig.forIdentity(RobotIdentity.COMP_BOT);
 
     var io = IoFactory.drive(Constants.Mode.REAL, RobotIdentity.COMP_BOT, config);
 
+    assertTrue(io.gyroInstalled());
     assertEquals(4, io.modules().length);
     for (var module : io.modules()) {
-      assertFalse(module instanceof ModuleIOSpark);
+      assertFalse(module instanceof ModuleIOTalonFXSim, "the real robot got simulated motors");
+      assertInstanceOf(ModuleIOTalonFX.class, module);
     }
   }
 
