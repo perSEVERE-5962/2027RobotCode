@@ -246,15 +246,36 @@ public class Drive implements Mechanism {
             kinematics.toSwerveModuleVelocities(
                 velocities.discretize(LoggedRobot.defaultPeriodSecs)),
             maxSpeedMetersPerSec);
-    driving = true;
-    loopsSinceRequest = 0;
-    requestTimedOut = false;
+    noteRequest();
     var optimized = new SwerveModuleVelocity[modules.length];
     for (int i = 0; i < modules.length; i++) {
       optimized[i] = modules[i].runSetpoint(setpoints[i]);
     }
     Logger.recordOutput("Drive/Setpoints", setpoints);
     Logger.recordOutput("Drive/SetpointsOptimized", optimized);
+  }
+
+  /** Runs every drive motor at the same voltage with the wheels straight, to measure kS and kV. */
+  public void runCharacterization(double volts) {
+    for (var module : modules) {
+      module.runCharacterization(volts);
+    }
+    noteRequest();
+  }
+
+  /** Average wheel speed in radians per second. */
+  public double getCharacterizationVelocity() {
+    double total = 0.0;
+    for (var module : modules) {
+      total += module.getDriveVelocityRadPerSec();
+    }
+    return total / modules.length;
+  }
+
+  private void noteRequest() {
+    driving = true;
+    loopsSinceRequest = 0;
+    requestTimedOut = false;
   }
 
   public Pose2d getPose() {

@@ -12,6 +12,9 @@ public class FakeModuleIO implements ModuleIO {
   public double velocityRadPerSec;
   public boolean driveConnected = true;
   public boolean turnConnected = true;
+  // Open loop model: speed = (volts - staticVolts) / voltsPerRadPerSec.
+  public double staticVolts;
+  public double voltsPerRadPerSec = 1.0;
   public boolean driveNeutral;
   public boolean turnNeutral;
   // False means no odometry sample this loop, like a controller that hasn't answered yet.
@@ -36,7 +39,8 @@ public class FakeModuleIO implements ModuleIO {
 
   @Override
   public void setDriveOpenLoop(double volts) {
-    velocityRadPerSec = 0.0;
+    double pastFriction = Math.max(Math.abs(volts) - staticVolts, 0.0);
+    velocityRadPerSec = Math.copySign(pastFriction / voltsPerRadPerSec, volts);
     driveNeutral = volts == 0.0;
   }
 

@@ -35,6 +35,10 @@ public final class FakeDriverStation {
     send();
   }
 
+  public static void enableUtility() {
+    set(RobotMode.UTILITY, true);
+  }
+
   /** Not enabled, so the wheels can be turned by hand. */
   public static void selectUtility() {
     set(RobotMode.UTILITY, false);

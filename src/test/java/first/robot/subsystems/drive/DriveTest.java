@@ -136,6 +136,19 @@ class DriveTest {
   }
 
   @Test
+  void characterizationStopsAfterMissedRequests() {
+    drive.periodic();
+    drive.runCharacterization(2.0);
+    assertEquals(2.0, modules[0].velocityRadPerSec, EPSILON);
+
+    for (int i = 0; i <= Drive.MAX_LOOPS_WITHOUT_REQUEST; i++) {
+      drive.periodic();
+    }
+
+    assertAllNeutral();
+  }
+
+  @Test
   void zeroSpeedLeavesTheWheelsWhereTheyAre() {
     for (var module : modules) {
       module.angle = Rotation2d.fromDegrees(45);
