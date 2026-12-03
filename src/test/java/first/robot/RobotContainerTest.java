@@ -2,6 +2,7 @@ package first.robot;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -19,7 +20,7 @@ class RobotContainerTest {
 
   @Test
   void aThrowingCommandDoesNotStopTheLoop() {
-    var container = new RobotContainer();
+    var container = new RobotContainer(Constants.Mode.REPLAY, RobotIdentity.SIM);
     var scheduler = container.scheduler();
     var ticks = new ArrayList<Integer>();
 
@@ -54,8 +55,15 @@ class RobotContainerTest {
   }
 
   @Test
+  void driveRunsOnTheContainersScheduler() {
+    var container = new RobotContainer(Constants.Mode.REPLAY, RobotIdentity.SIM);
+
+    assertSame(container.scheduler(), container.drive().getRegisteredScheduler());
+  }
+
+  @Test
   void aCleanLoopCountsNothing() {
-    var container = new RobotContainer();
+    var container = new RobotContainer(Constants.Mode.REPLAY, RobotIdentity.SIM);
     var scheduler = container.scheduler();
     var ticks = new ArrayList<Integer>();
 
@@ -72,7 +80,7 @@ class RobotContainerTest {
 
   @Test
   void anErrorStillEscapes() {
-    var container = new RobotContainer();
+    var container = new RobotContainer(Constants.Mode.REPLAY, RobotIdentity.SIM);
     var scheduler = container.scheduler();
 
     scheduler.schedule(
