@@ -29,6 +29,8 @@ public class ModuleIOSpark implements ModuleIO {
   private static final int DRIVE_CURRENT_LIMIT_AMPS = 40;
   private static final int TURN_CURRENT_LIMIT_AMPS = 20;
   // Volts per motor RPM. WPILib's DCMotor.getNEO puts a NEO's free speed at 5676 RPM on 12 volts.
+  // FeedforwardCharacterization prints kV per wheel rad/s. Times 2 pi, divided by 60 and by the
+  // drive gear ratio, it goes here.
   private static final double DRIVE_KV = 12.0 / 5676.0;
   // Output (-1 to 1) per RPM of error.
   private static final double DRIVE_P = 0.0002;

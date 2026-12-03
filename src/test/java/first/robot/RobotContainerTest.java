@@ -40,6 +40,7 @@ class RobotContainerTest {
     pad.setLeftY(0);
     pad.setRightX(0);
     pad.setAButton(false);
+    pad.setBButton(false);
     pad.setXButton(false);
     pad.setMenuButton(false);
     pad.setLeftBumperButton(false);
@@ -292,6 +293,20 @@ class RobotContainerTest {
 
     assertTrue(
         console.toString().contains("FrontRight: new Rotation2d(2.5000)"), console.toString());
+  }
+
+  @Test
+  void holdingBInUtilityRunsTheFeedforwardRamp() {
+    FakeDriverStation.enableUtility();
+    pad.setBButton(true);
+    FakeDriverStation.send();
+    loop(2);
+    assertEquals(List.of("Feedforward Characterization"), driveCommands());
+
+    pad.setBButton(false);
+    FakeDriverStation.send();
+    loop(2);
+    assertEquals(List.of(), driveCommands());
   }
 
   @Test

@@ -1,5 +1,6 @@
 package first.robot;
 
+import first.robot.commands.FeedforwardCharacterization;
 import first.robot.commands.TeleopDrive;
 import first.robot.config.RobotConfig;
 import first.robot.subsystems.drive.Drive;
@@ -31,6 +32,7 @@ public class RobotContainer {
   private final Command lockWheels;
   private final Command zeroHeading;
   private final Command printWheelOffsets;
+  private final Command characterizeFeedforward;
 
   // The DS mode and opmode the bindings were last set up for.
   private RobotMode boundMode = RobotMode.UNKNOWN;
@@ -67,6 +69,7 @@ public class RobotContainer {
     printWheelOffsets =
         Command.noRequirements(coroutine -> System.out.print(drive.wheelOffsetReport()))
             .named("Print Wheel Offsets");
+    characterizeFeedforward = FeedforwardCharacterization.create(drive);
   }
 
   public void periodic() {
@@ -108,6 +111,7 @@ public class RobotContainer {
       driver.menu().onTrue(zeroHeading);
     } else if (mode == RobotMode.UTILITY) {
       driver.a().onTrue(printWheelOffsets);
+      driver.b().whileTrue(characterizeFeedforward);
     }
   }
 
