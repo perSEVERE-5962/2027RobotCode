@@ -320,6 +320,24 @@ class RobotContainerTest {
   }
 
   @Test
+  void holdingXInUtilityRunsTheSteerCheck() {
+    FakeDriverStation.enableUtility();
+    pad.setXButton(true);
+    FakeDriverStation.send();
+    loop(2);
+    assertEquals(List.of("Steer Check"), driveCommands());
+    assertEquals(RobotContainer.STEER_CHECK_VOLTS, modules[0].turnVolts, EPSILON);
+    assertTrue(modules[0].driveNeutral);
+
+    // Letting go stops the steer motors right away, not after Drive's request timeout.
+    pad.setXButton(false);
+    FakeDriverStation.send();
+    loop(1);
+    assertEquals(List.of(), driveCommands());
+    assertTrue(modules[0].turnNeutral);
+  }
+
+  @Test
   void cameraPosesReachTheDrive() {
     container.drive().setPose(new Pose2d(2, 2, Rotation2d.ZERO));
 

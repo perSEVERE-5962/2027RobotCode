@@ -67,30 +67,44 @@ public record RobotConfig(DriveConfig drive, SpeedCaps caps, List<CameraConfig> 
     };
   }
 
-  // Every module sits halfTrackMeters out from the center in x and in y.
+  // Every module sits halfTrackMeters out from the center in x and in y. offsets go front left,
+  // front right, back left, back right, the order Utility, A prints them in.
   private record Chassis(
       double halfTrackMeters,
       double wheelRadiusMeters,
       double driveGearRatio,
       double turnGearRatio,
-      boolean separateEncoder) {}
+      boolean separateEncoder,
+      List<Rotation2d> offsets,
+      boolean driveInverted) {}
 
-  // All guesses until R2 gets measured (#52).
-  private static final Chassis R2 = new Chassis(0.3, 0.0508, 6.75, 12.8, false);
+  private static final List<Rotation2d> NO_OFFSETS =
+      List.of(Rotation2d.ZERO, Rotation2d.ZERO, Rotation2d.ZERO, Rotation2d.ZERO);
+
+  // All guesses until R2 gets measured (#52). Its offsets haven't been captured either (#49).
+  private static final Chassis R2 = new Chassis(0.3, 0.0508, 6.75, 12.8, false, NO_OFFSETS, false);
 
   // The comp chassis is a 27 by 27 inch frame on SDS MK5n modules, Kraken X60 drive and Kraken
   // X44 steer. SDS puts the steering axis 2.625 in from each outside edge of the module, so the
   // half track is 27 / 2 - 2.625 = 10.875 in. The wheel is 4 in across.
-  // Drive uses the 14 tooth pinion: 54/14 * 25/32 * 30/15, which SDS lists as 6.03. The 12 and
-  // 16 tooth pinions give 7.03 and 5.27. Steering is 287 to 11.
-  // The pinion teeth, the wheels and the spacing still have to be checked on the real chassis.
+  // Steering is 287 to 11. Drive assumes the 14 tooth pinion, 54/14 * 25/32 * 30/15, which SDS
+  // lists as 6.03. A 12 tooth pinion is 7.03 and a 16 tooth is 5.27. Nothing here has been checked
+  // on the real chassis yet, including the pinion and the wheel spacing.
   private static final Chassis COMP =
       new Chassis(
           Units.inchesToMeters(27.0 / 2.0 - 2.625),
           Units.inchesToMeters(2.0),
           (54.0 / 14.0) * (25.0 / 32.0) * (30.0 / 15.0),
           287.0 / 11.0,
-          true);
+          true,
+          // Zeros until they're captured with Utility, A
+          List.of(
+              new Rotation2d(0.0), // FrontLeft
+              new Rotation2d(0.0), // FrontRight
+              new Rotation2d(0.0), // BackLeft
+              new Rotation2d(0.0)), // BackRight
+          // Flip it if every wheel spins backward on blocks
+          false);
 
   // One decade of CAN ids per corner: x0 drive, x1 steer, and x2 the CANcoder on the comp bot.
   private static final int FRONT_LEFT = 10;
@@ -106,14 +120,14 @@ public record RobotConfig(DriveConfig drive, SpeedCaps caps, List<CameraConfig> 
 
   private static RobotConfig build(Chassis chassis) {
     double half = chassis.halfTrackMeters();
-    boolean separateEncoder = chassis.separateEncoder();
+    var offsets = chassis.offsets();
     return new RobotConfig(
         new DriveConfig(
             List.of(
-                corner("FrontLeft", FRONT_LEFT, separateEncoder, half, half),
-                corner("FrontRight", FRONT_RIGHT, separateEncoder, half, -half),
-                corner("BackLeft", BACK_LEFT, separateEncoder, -half, half),
-                corner("BackRight", BACK_RIGHT, separateEncoder, -half, -half)),
+                corner("FrontLeft", FRONT_LEFT, offsets.get(0), chassis, half, half),
+                corner("FrontRight", FRONT_RIGHT, offsets.get(1), chassis, half, -half),
+                corner("BackLeft", BACK_LEFT, offsets.get(2), chassis, -half, half),
+                corner("BackRight", BACK_RIGHT, offsets.get(3), chassis, -half, -half)),
             BUS,
             GYRO_CAN_ID,
             chassis.wheelRadiusMeters(),
@@ -125,15 +139,15 @@ public record RobotConfig(DriveConfig drive, SpeedCaps caps, List<CameraConfig> 
   }
 
   private static ModuleConfig corner(
-      String name, int decade, boolean separateEncoder, double x, double y) {
+      String name, int decade, Rotation2d offset, Chassis chassis, double x, double y) {
     return new ModuleConfig(
         name,
         BUS,
         decade,
         decade + 1,
-        separateEncoder ? OptionalInt.of(decade + 2) : OptionalInt.empty(),
-        Rotation2d.ZERO, // the real offsets aren't captured yet (#49)
-        false, // which side runs backwards gets checked on the first drive (#50)
+        chassis.separateEncoder() ? OptionalInt.of(decade + 2) : OptionalInt.empty(),
+        offset,
+        chassis.driveInverted(),
         new Translation2d(x, y));
   }
 }

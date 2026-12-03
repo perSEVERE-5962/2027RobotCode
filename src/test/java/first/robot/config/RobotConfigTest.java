@@ -1,7 +1,6 @@
 package first.robot.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -19,7 +18,6 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Transform3d;
 import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
@@ -185,8 +183,6 @@ class RobotConfigTest {
     assertEquals(turnCanId, module.turnCanId(), name);
     assertEquals(encoderCanId, module.encoderCanId(), name);
     assertEquals(new Translation2d(x, y), module.location(), name);
-    assertEquals(Rotation2d.ZERO, module.absoluteEncoderOffset(), name);
-    assertFalse(module.driveInverted(), name);
   }
 
   private static void addId(Set<String> seen, int busId, int canId) {

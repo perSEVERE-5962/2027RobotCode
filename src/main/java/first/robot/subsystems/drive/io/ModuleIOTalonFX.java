@@ -37,8 +37,8 @@ public class ModuleIOTalonFX implements ModuleIO {
   // The drive numbers are Phoenix's defaults, written out so they can't change under us: supply
   // can pull 70 A for a second, then it's held to 40. The turn number is the one CTRE's swerve
   // generator uses.
-  // The drive stator limit should be the current where the wheels slip on carpet, which hasn't
-  // been measured.
+  // The drive stator limit should be the current where the wheels slip on carpet. 120 is a
+  // placeholder until that gets measured.
   private static final double DRIVE_STATOR_LIMIT_AMPS = 120.0;
   private static final double DRIVE_SUPPLY_LIMIT_AMPS = 70.0;
   private static final double DRIVE_SUPPLY_LOWER_LIMIT_AMPS = 40.0;
@@ -55,11 +55,8 @@ public class ModuleIOTalonFX implements ModuleIO {
   // Volts per module rotation of error. This is 12 volts at 60 degrees off.
   private static final double TURN_P = 72.0;
 
-  // Neither direction is checked on the real modules, and sim can't check them. Turning a module
-  // counterclockwise by hand, looking down at it, has to make its angle go up. If it goes down,
-  // flip ENCODER_DIRECTION. After that a small positive voltage on the turn motor has to make
-  // the angle go up again. If it goes down, flip TURN_MOTOR_DIRECTION, or the wheel spins away
-  // from its target.
+  // Unchecked on the real modules. Turning a wheel counterclockwise by hand, looking down, has to
+  // make its angle go up, and so does 1 volt on the steer motor (hold X in Utility).
   static final SensorDirectionValue ENCODER_DIRECTION =
       SensorDirectionValue.CounterClockwise_Positive;
   static final InvertedValue TURN_MOTOR_DIRECTION = InvertedValue.CounterClockwise_Positive;
