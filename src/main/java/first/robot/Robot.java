@@ -25,7 +25,8 @@ public class Robot extends LoggedRobot {
         });
 
     // Resolve before Logger.start so the identity lands in the log metadata
-    Logger.recordMetadata("RobotIdentity", RobotIdentity.resolve(Constants.currentMode).toString());
+    RobotIdentity identity = RobotIdentity.resolve(Constants.currentMode);
+    Logger.recordMetadata("RobotIdentity", identity.toString());
 
     switch (Constants.currentMode) {
       case REAL:
@@ -50,7 +51,7 @@ public class Robot extends LoggedRobot {
 
     Logger.start();
 
-    container = new RobotContainer();
+    container = new RobotContainer(Constants.currentMode, identity);
   }
 
   @Override
