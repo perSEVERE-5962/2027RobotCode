@@ -6,21 +6,58 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import first.robot.config.RobotConfig;
+import first.robot.subsystems.drive.io.FakeGyroIO;
+import first.robot.subsystems.drive.io.FakeModuleIO;
 import java.util.ArrayList;
-import org.junit.jupiter.api.BeforeAll;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.wpilib.command3.Command;
-import org.wpilib.hardware.hal.HAL;
+import org.wpilib.hardware.hal.RobotMode;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.simulation.XboxControllerSim;
 
 class RobotContainerTest {
-  @BeforeAll
-  static void initHal() {
-    assertTrue(HAL.initialize());
+  private static final double EPSILON = 1e-6;
+
+  private final RobotConfig config = RobotConfig.forIdentity(RobotIdentity.SIM);
+  private final FakeModuleIO[] modules = FakeModuleIO.four();
+  private RobotContainer container;
+  private XboxControllerSim pad;
+
+  @BeforeEach
+  void startTeleopWithHandsOff() {
+    // The fake DS starts HAL, and HAL has to be up before a simulated controller gets made.
+    FakeDriverStation.enableTeleop();
+    container = new RobotContainer(config, new IoFactory.DriveIO(new FakeGyroIO(), modules));
+    pad = new XboxControllerSim(0);
+    pad.setLeftX(0);
+    pad.setLeftY(0);
+    pad.setRightX(0);
+    pad.setXButton(false);
+    pad.setMenuButton(false);
+    pad.setLeftBumperButton(false);
+    FakeDriverStation.send();
+  }
+
+  private void loop(int loops) {
+    for (int i = 0; i < loops; i++) {
+      container.periodic();
+    }
+  }
+
+  private List<String> driveCommands() {
+    return container.drive().getRunningCommands().stream().map(Command::name).toList();
+  }
+
+  private double frontLeftMetersPerSec() {
+    return modules[0].velocityRadPerSec * config.drive().wheelRadiusMeters();
   }
 
   @Test
   void aThrowingCommandDoesNotStopTheLoop() {
-    var container = new RobotContainer(Constants.Mode.REPLAY, RobotIdentity.SIM);
     var scheduler = container.scheduler();
     var ticks = new ArrayList<Integer>();
 
@@ -43,9 +80,7 @@ class RobotContainerTest {
     container.periodic();
     int ticksAtTheThrow = ticks.size();
 
-    for (int i = 0; i < 3; i++) {
-      container.periodic();
-    }
+    loop(3);
 
     assertEquals(1, container.schedulerFaults());
     assertEquals("IllegalStateException: boom", container.lastSchedulerFault());
@@ -56,22 +91,17 @@ class RobotContainerTest {
 
   @Test
   void driveRunsOnTheContainersScheduler() {
-    var container = new RobotContainer(Constants.Mode.REPLAY, RobotIdentity.SIM);
-
     assertSame(container.scheduler(), container.drive().getRegisteredScheduler());
   }
 
   @Test
   void aCleanLoopCountsNothing() {
-    var container = new RobotContainer(Constants.Mode.REPLAY, RobotIdentity.SIM);
     var scheduler = container.scheduler();
     var ticks = new ArrayList<Integer>();
 
     scheduler.schedule(
         new DummyMechanism("A", scheduler, true).runRepeatedly(() -> ticks.add(1)).named("Fine"));
-    for (int i = 0; i < 3; i++) {
-      container.periodic();
-    }
+    loop(3);
 
     assertEquals(3, ticks.size());
     assertEquals(0, container.schedulerFaults());
@@ -80,7 +110,6 @@ class RobotContainerTest {
 
   @Test
   void anErrorStillEscapes() {
-    var container = new RobotContainer(Constants.Mode.REPLAY, RobotIdentity.SIM);
     var scheduler = container.scheduler();
 
     scheduler.schedule(
@@ -95,5 +124,127 @@ class RobotContainerTest {
     container.periodic();
     assertThrows(AssertionError.class, container::periodic);
     assertEquals(0, container.schedulerFaults());
+  }
+
+  @Test
+  void teleopDriveOnlyRunsInTeleop() {
+    loop(2);
+    assertEquals(List.of("Teleop Drive"), driveCommands());
+
+    FakeDriverStation.enableAuto();
+    loop(2);
+    assertEquals(List.of(), driveCommands());
+
+    // Coming back has to bind it again, and only once.
+    FakeDriverStation.enableTeleop();
+    loop(2);
+    assertEquals(List.of("Teleop Drive"), driveCommands());
+  }
+
+  // No opmode at first, then one gets picked. The bindings from before are still good, so
+  // making them again would double them up and restart the default command every loop.
+  @Test
+  void pickingAnOpmodeLaterDoesNotBindTwice() {
+    loop(2);
+    var teleop = container.drive().getDefaultCommand();
+    int run = container.scheduler().runId(teleop);
+
+    FakeDriverStation.pick(RobotMode.TELEOPERATED, "Teleop", true);
+    loop(5);
+
+    assertEquals(run, container.scheduler().runId(teleop));
+    assertEquals(List.of("Teleop Drive"), driveCommands());
+  }
+
+  @Test
+  void teleopDriveComesBackAfterADisable() {
+    loop(2);
+    FakeDriverStation.disable();
+    loop(2);
+    assertEquals(List.of(), driveCommands());
+
+    FakeDriverStation.enableTeleop();
+    loop(2);
+
+    assertEquals(List.of("Teleop Drive"), driveCommands());
+  }
+
+  @Test
+  void pushingTheStickForwardDrivesForward() {
+    pad.setLeftY(-1);
+    FakeDriverStation.send();
+
+    loop(3);
+
+    assertEquals(config.caps().teleopMetersPerSec(), frontLeftMetersPerSec(), EPSILON);
+    assertEquals(0.0, modules[0].angle.getDegrees(), EPSILON);
+  }
+
+  @Test
+  void pushingTheStickLeftDrivesLeft() {
+    pad.setLeftX(-1);
+    FakeDriverStation.send();
+
+    loop(3);
+
+    assertEquals(config.caps().teleopMetersPerSec(), frontLeftMetersPerSec(), EPSILON);
+    assertEquals(90.0, modules[0].angle.getDegrees(), EPSILON);
+  }
+
+  @Test
+  void leftBumperDrivesRobotRelative() {
+    container.drive().setPose(new Pose2d(0, 0, Rotation2d.fromDegrees(90)));
+    pad.setLeftY(-1);
+    pad.setLeftBumperButton(true);
+    FakeDriverStation.send();
+
+    loop(3);
+
+    assertEquals(config.caps().teleopMetersPerSec(), frontLeftMetersPerSec(), EPSILON);
+    assertEquals(0.0, modules[0].angle.getDegrees(), EPSILON);
+  }
+
+  @Test
+  void holdingXLocksTheWheels() {
+    loop(2);
+    pad.setXButton(true);
+    FakeDriverStation.send();
+    loop(2);
+
+    assertEquals(List.of("Lock Wheels"), driveCommands());
+    assertEquals(45.0, Math.abs(modules[0].angle.getDegrees()), EPSILON);
+
+    pad.setXButton(false);
+    FakeDriverStation.send();
+    loop(2);
+
+    assertEquals(List.of("Teleop Drive"), driveCommands());
+  }
+
+  @Test
+  void menuZeroesTheHeading() {
+    container.drive().setPose(new Pose2d(0, 0, Rotation2d.fromDegrees(90)));
+    loop(2);
+
+    pad.setMenuButton(true);
+    FakeDriverStation.send();
+    loop(2);
+
+    assertEquals(0.0, container.drive().getRotation().getDegrees(), EPSILON);
+  }
+
+  @Test
+  void buttonsStillWorkAfterAuto() {
+    loop(2);
+    FakeDriverStation.enableAuto();
+    loop(2);
+    FakeDriverStation.enableTeleop();
+    loop(2);
+
+    pad.setXButton(true);
+    FakeDriverStation.send();
+    loop(2);
+
+    assertEquals(List.of("Lock Wheels"), driveCommands());
   }
 }
