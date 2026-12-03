@@ -95,8 +95,27 @@ class DriveTest {
 
     FakeDriverStation.disable();
     drive.periodic();
-
     assertAllNeutral();
+
+    // Enabling again doesn't bring back the old request.
+    FakeDriverStation.enableTeleop();
+    drive.periodic();
+    assertAllNeutral();
+  }
+
+  @Test
+  void stopsAfterMissedRequests() {
+    run(new ChassisVelocities(1, 0, 0), 2);
+
+    for (int i = 0; i < Drive.MAX_LOOPS_WITHOUT_REQUEST - 1; i++) {
+      drive.periodic();
+      assertFalse(modules[0].driveNeutral, "stopped after only " + (i + 1) + " missed loops");
+    }
+    drive.periodic();
+    assertAllNeutral();
+
+    run(new ChassisVelocities(1, 0, 0), 2);
+    assertEquals(1.0, modules[0].velocityRadPerSec * wheelRadius, EPSILON);
   }
 
   @Test
