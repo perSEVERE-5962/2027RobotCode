@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import first.robot.Controller;
 import first.robot.RobotIdentity;
 import first.robot.config.RobotConfig.CameraConfig;
 import first.robot.config.RobotConfig.DriveConfig;
@@ -75,6 +76,33 @@ class RobotConfigTest {
     assertEquals(6.75, drive.driveGearRatio());
     assertEquals(12.8, drive.turnGearRatio());
     assertEquals(new SpeedCaps(4.0, 3.0, 3.0), config.caps());
+  }
+
+  @ParameterizedTest
+  @EnumSource(
+      value = RobotIdentity.class,
+      names = {"COMP_BOT", "PRACTICE_BOT"})
+  void piPutsTheDriveOnCanS0(RobotIdentity identity) {
+    var systemcore = RobotConfig.forIdentity(identity, Controller.SYSTEMCORE).drive();
+    var pi = RobotConfig.forIdentity(identity, Controller.PI_5).drive();
+
+    assertEquals(0, pi.gyroBusId());
+    assertEquals(systemcore.gyroCanId(), pi.gyroCanId());
+    for (int i = 0; i < systemcore.modules().size(); i++) {
+      var expected = systemcore.modules().get(i);
+      // Only the bus changes.
+      assertEquals(
+          new ModuleConfig(
+              expected.name(),
+              0,
+              expected.driveCanId(),
+              expected.turnCanId(),
+              expected.encoderCanId(),
+              expected.absoluteEncoderOffset(),
+              expected.driveInverted(),
+              expected.location()),
+          pi.modules().get(i));
+    }
   }
 
   @ParameterizedTest
