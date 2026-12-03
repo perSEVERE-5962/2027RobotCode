@@ -1,13 +1,20 @@
 package first.robot.subsystems.vision;
 
 import first.robot.subsystems.vision.io.VisionIO.PoseObservation;
+import org.wpilib.math.linalg.Matrix;
+import org.wpilib.math.linalg.VecBuilder;
+import org.wpilib.math.numbers.N1;
+import org.wpilib.math.numbers.N3;
 
-/** Decides which camera poses are believable enough to use. */
+/** Decides which camera poses are believable enough to use, and how much to trust those. */
 final class VisionFilter {
   // Untuned. Neither robot has a camera to try them on.
   static final double MAX_AMBIGUITY = 0.3;
   // The robot stays on the floor. A pose far above or below it is a bad solve.
   static final double MAX_HEIGHT_ERROR_METERS = 0.75;
+  // Standard deviations before stdDevs() scales them. Meters for x and y, radians for heading.
+  static final double XY_STD_DEV = 0.02;
+  static final double HEADING_STD_DEV = 0.06;
 
   enum Verdict {
     ACCEPTED,
@@ -56,5 +63,15 @@ final class VisionFilter {
       return Verdict.OFF_THE_FIELD;
     }
     return Verdict.ACCEPTED;
+  }
+
+  /** Standard deviations for x, y and heading. Bigger means less trust. */
+  static Matrix<N3, N1> stdDevs(PoseObservation observation) {
+    double distance = observation.averageTagDistanceMeters();
+    double scale = distance * distance / observation.tagCount();
+    // One tag gives a shaky heading. Infinity makes the estimator keep the gyro's.
+    double heading =
+        observation.tagCount() > 1 ? HEADING_STD_DEV * scale : Double.POSITIVE_INFINITY;
+    return VecBuilder.fill(XY_STD_DEV * scale, XY_STD_DEV * scale, heading);
   }
 }
