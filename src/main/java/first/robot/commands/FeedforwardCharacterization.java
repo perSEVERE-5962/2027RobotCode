@@ -25,6 +25,8 @@ public final class FeedforwardCharacterization {
     private double sumVolts;
     private double sumVelocitySquared;
     private double sumVelocityTimesVolts;
+    private double minVelocity = Double.POSITIVE_INFINITY;
+    private double maxVelocity = Double.NEGATIVE_INFINITY;
 
     void add(double velocity, double volts) {
       samples++;
@@ -32,10 +34,18 @@ public final class FeedforwardCharacterization {
       sumVolts += volts;
       sumVelocitySquared += velocity * velocity;
       sumVelocityTimesVolts += velocity * volts;
+      minVelocity = Math.min(minVelocity, velocity);
+      maxVelocity = Math.max(maxVelocity, velocity);
     }
 
     int samples() {
       return samples;
+    }
+
+    // The same speed every sample means there's no line, and rounding can still leave kV finite
+    // then (the 0.2 rad/s test).
+    boolean speedChanged() {
+      return maxVelocity > minVelocity;
     }
 
     double kV() {
@@ -82,7 +92,8 @@ public final class FeedforwardCharacterization {
     if (fit.samples() < 2) {
       return "Drive feedforward: the wheels never moved, so there's nothing to fit.";
     }
-    if (!Double.isFinite(fit.kV())) {
+    // Speeds a hair apart can still round the bottom of kV to zero.
+    if (!fit.speedChanged() || !Double.isFinite(fit.kV())) {
       return "Drive feedforward: the wheel speed never changed, so there's nothing to fit.";
     }
     return String.format(
