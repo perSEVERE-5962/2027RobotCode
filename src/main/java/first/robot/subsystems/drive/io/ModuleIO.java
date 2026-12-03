@@ -37,5 +37,7 @@ public interface ModuleIO {
 
   default void setDriveVelocity(double velocityRadPerSec) {}
 
+  default void setTurnOpenLoop(double volts) {}
+
   default void setTurnPosition(Rotation2d rotation) {}
 }

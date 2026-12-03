@@ -1,0 +1,61 @@
+package first.robot.subsystems.drive.io;
+
+import org.wpilib.math.geometry.Rotation2d;
+
+/** A module that does what it's told right away. Tests set and read the public fields. */
+public class FakeModuleIO implements ModuleIO {
+  public static final double LOOP_SECONDS = 0.02;
+
+  public Rotation2d angle = Rotation2d.ZERO;
+  public double positionRad;
+  public double velocityRadPerSec;
+  public boolean driveNeutral;
+  public boolean turnNeutral;
+  // False means no odometry sample this loop, like a controller that hasn't answered yet.
+  public boolean hasSample = true;
+  private double timestamp;
+
+  @Override
+  public void updateInputs(ModuleIOInputs inputs) {
+    positionRad += velocityRadPerSec * LOOP_SECONDS;
+    timestamp += LOOP_SECONDS;
+
+    inputs.driveConnected = true;
+    inputs.drivePositionRad = positionRad;
+    inputs.driveVelocityRadPerSec = velocityRadPerSec;
+    inputs.turnConnected = true;
+    inputs.turnPosition = angle;
+    inputs.odometryTimestamps = hasSample ? new double[] {timestamp} : new double[0];
+    inputs.odometryDrivePositionsRad = hasSample ? new double[] {positionRad} : new double[0];
+    inputs.odometryTurnPositions = hasSample ? new Rotation2d[] {angle} : new Rotation2d[0];
+  }
+
+  @Override
+  public void setDriveOpenLoop(double volts) {
+    velocityRadPerSec = 0.0;
+    driveNeutral = volts == 0.0;
+  }
+
+  @Override
+  public void setDriveVelocity(double velocityRadPerSec) {
+    this.velocityRadPerSec = velocityRadPerSec;
+    driveNeutral = false;
+  }
+
+  @Override
+  public void setTurnOpenLoop(double volts) {
+    turnNeutral = volts == 0.0;
+  }
+
+  @Override
+  public void setTurnPosition(Rotation2d rotation) {
+    angle = rotation;
+    turnNeutral = false;
+  }
+
+  public static FakeModuleIO[] four() {
+    return new FakeModuleIO[] {
+      new FakeModuleIO(), new FakeModuleIO(), new FakeModuleIO(), new FakeModuleIO()
+    };
+  }
+}
