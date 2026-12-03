@@ -11,12 +11,14 @@ import org.wpilib.math.kinematics.SwerveModuleVelocity;
 class Module {
   private final ModuleIO io;
   private final ModuleIOInputsAutoLogged inputs = new ModuleIOInputsAutoLogged();
+  private final String name;
   private final String logKey;
   private final double wheelRadiusMeters;
   private SwerveModulePosition[] odometryPositions = new SwerveModulePosition[0];
 
   Module(ModuleIO io, String name, double wheelRadiusMeters) {
     this.io = io;
+    this.name = name;
     this.logKey = "Drive/Module" + name;
     this.wheelRadiusMeters = wheelRadiusMeters;
   }
@@ -52,6 +54,18 @@ class Module {
   void stop() {
     io.setDriveOpenLoop(0.0);
     io.setTurnOpenLoop(0.0);
+  }
+
+  String name() {
+    return name;
+  }
+
+  boolean driveConnected() {
+    return inputs.driveConnected;
+  }
+
+  boolean turnConnected() {
+    return inputs.turnConnected;
   }
 
   Rotation2d getAngle() {

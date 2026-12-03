@@ -10,6 +10,7 @@ import first.robot.RobotIdentity;
 import first.robot.config.RobotConfig;
 import first.robot.subsystems.drive.io.FakeGyroIO;
 import first.robot.subsystems.drive.io.FakeModuleIO;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,6 +19,7 @@ import org.wpilib.hardware.hal.HAL;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
+import org.wpilib.simulation.SimHooks;
 
 class DriveTest {
   private static final double EPSILON = 1e-6;
@@ -27,8 +29,7 @@ class DriveTest {
   private final double maxSpeed = config.caps().maxSpeedMetersPerSec();
   private final FakeGyroIO gyro = new FakeGyroIO();
   private final FakeModuleIO[] modules = FakeModuleIO.four();
-  private final Drive drive =
-      new Drive(config, gyro, modules, Scheduler.createIndependentScheduler());
+  private final Drive drive = newDrive(true);
 
   @BeforeAll
   static void startHal() {
@@ -38,6 +39,22 @@ class DriveTest {
   @BeforeEach
   void enable() {
     FakeDriverStation.enableTeleop();
+    // The alert debounce reads the clock, so tests move it by hand.
+    SimHooks.pauseTiming();
+  }
+
+  @AfterEach
+  void resumeClock() {
+    SimHooks.resumeTiming();
+  }
+
+  private Drive newDrive(boolean gyroInstalled) {
+    return new Drive(config, gyroInstalled, gyro, modules, Scheduler.createIndependentScheduler());
+  }
+
+  private void waitOutTheDebounce(Drive drive) {
+    SimHooks.stepTiming(Drive.ALERT_DEBOUNCE_SECONDS + 0.1);
+    drive.periodic();
   }
 
   private void run(ChassisVelocities velocities, int loops) {
@@ -267,7 +284,55 @@ class DriveTest {
 
     assertThrows(
         IllegalArgumentException.class,
-        () -> new Drive(config, gyro, three, Scheduler.createIndependentScheduler()));
+        () -> new Drive(config, true, gyro, three, Scheduler.createIndependentScheduler()));
+  }
+
+  @Test
+  void gyroAlertComesOnAfterTheDebounce() {
+    drive.periodic();
+    assertFalse(Drive.GYRO_ALERT.get());
+
+    gyro.connected = false;
+    drive.periodic();
+    assertFalse(Drive.GYRO_ALERT.get(), "a single missed reading shouldn't alert");
+
+    waitOutTheDebounce(drive);
+    assertTrue(Drive.GYRO_ALERT.get());
+
+    gyro.connected = true;
+    drive.periodic();
+    assertFalse(Drive.GYRO_ALERT.get());
+  }
+
+  @Test
+  void simDoesNotAlertAboutItsMissingGyro() {
+    var simDrive = newDrive(false);
+    gyro.connected = false;
+
+    simDrive.periodic();
+    waitOutTheDebounce(simDrive);
+
+    assertFalse(Drive.GYRO_ALERT.get());
+  }
+
+  @Test
+  void motorAlertNamesWhatIsDisconnected() {
+    drive.periodic();
+    assertFalse(Drive.MOTOR_ALERT.get());
+
+    modules[0].turnConnected = false;
+    modules[3].driveConnected = false;
+    drive.periodic();
+    waitOutTheDebounce(drive);
+
+    assertTrue(Drive.MOTOR_ALERT.get());
+    assertEquals(
+        "Swerve motor disconnected: FrontLeft turn BackRight drive", Drive.MOTOR_ALERT.getText());
+
+    modules[0].turnConnected = true;
+    modules[3].driveConnected = true;
+    drive.periodic();
+    assertFalse(Drive.MOTOR_ALERT.get());
   }
 
   private void assertAllNeutral() {

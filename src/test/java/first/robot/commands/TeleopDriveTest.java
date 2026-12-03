@@ -22,7 +22,8 @@ class TeleopDriveTest {
   private final RobotConfig config = RobotConfig.forIdentity(RobotIdentity.SIM);
   private final SpeedCaps caps = config.caps();
   private final Scheduler scheduler = Scheduler.createIndependentScheduler();
-  private final Drive drive = new Drive(config, new FakeGyroIO(), FakeModuleIO.four(), scheduler);
+  private final Drive drive =
+      new Drive(config, true, new FakeGyroIO(), FakeModuleIO.four(), scheduler);
 
   private double forward;
   private double left;
