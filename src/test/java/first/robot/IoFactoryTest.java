@@ -6,13 +6,16 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import first.robot.config.RobotConfig;
+import first.robot.config.RobotConfig.CameraConfig;
 import first.robot.subsystems.drive.io.GyroIOInputsAutoLogged;
 import first.robot.subsystems.drive.io.ModuleIOInputsAutoLogged;
 import first.robot.subsystems.drive.io.ModuleIOSpark;
 import first.robot.subsystems.drive.io.ModuleIOSparkSim;
+import java.util.List;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.wpilib.hardware.hal.HAL;
+import org.wpilib.math.geometry.Transform3d;
 
 /**
  * REVLib won't open the same CAN id twice, so the tests that get SPARK modules close them before
@@ -82,6 +85,23 @@ class IoFactoryTest {
     gyroInputs.connected = true;
     io.gyro().updateInputs(gyroInputs);
     assertTrue(gyroInputs.connected);
+  }
+
+  @Test
+  void everyConfiguredCameraGetsAnIO() {
+    var base = simConfig();
+    var config =
+        new RobotConfig(
+            base.drive(),
+            base.caps(),
+            List.of(
+                new CameraConfig("front", new Transform3d()),
+                new CameraConfig("back", new Transform3d())));
+
+    for (var mode : Constants.Mode.values()) {
+      assertEquals(2, IoFactory.vision(mode, config).length, mode.name());
+    }
+    assertEquals(0, IoFactory.vision(Constants.Mode.REAL, base).length);
   }
 
   private static RobotConfig simConfig() {
