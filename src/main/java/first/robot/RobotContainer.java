@@ -4,6 +4,8 @@ import first.robot.commands.FeedforwardCharacterization;
 import first.robot.commands.TeleopDrive;
 import first.robot.config.RobotConfig;
 import first.robot.subsystems.drive.Drive;
+import first.robot.subsystems.vision.Vision;
+import first.robot.subsystems.vision.io.VisionIO;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Scheduler;
 import org.wpilib.command3.button.CommandXboxController;
@@ -27,6 +29,7 @@ public class RobotContainer {
   private final Scheduler scheduler = Scheduler.createIndependentScheduler();
 
   private final Drive drive;
+  private final Vision vision;
   private final CommandXboxController driver = new CommandXboxController(scheduler, DRIVER_PORT);
   private final Command teleopDrive;
   private final Command lockWheels;
@@ -46,13 +49,14 @@ public class RobotContainer {
   }
 
   private RobotContainer(Constants.Mode mode, RobotIdentity identity, RobotConfig config) {
-    this(config, IoFactory.drive(mode, identity, config));
+    this(config, IoFactory.drive(mode, identity, config), IoFactory.vision(mode, config));
   }
 
   // Tests use this one to hand in their own IO.
-  RobotContainer(RobotConfig config, IoFactory.DriveIO driveIO) {
+  RobotContainer(RobotConfig config, IoFactory.DriveIO driveIO, VisionIO... cameras) {
     drive =
         new Drive(config, driveIO.gyroInstalled(), driveIO.gyro(), driveIO.modules(), scheduler);
+    vision = new Vision(drive::addVisionMeasurement, cameras);
 
     // An Xbox stick reads negative when pushed forward or left.
     teleopDrive =
@@ -75,6 +79,8 @@ public class RobotContainer {
   public void periodic() {
     // Read the sensors first so commands see this loop's values.
     drive.periodic();
+    // After Drive, so a camera pose from this loop has wheel data to line up with.
+    vision.periodic();
     refreshBindings();
     CONTROLLER_ALERT.set(!driver.getHID().isConnected());
 
