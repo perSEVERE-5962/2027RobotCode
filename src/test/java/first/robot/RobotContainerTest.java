@@ -17,6 +17,7 @@ import org.wpilib.command3.Command;
 import org.wpilib.hardware.hal.RobotMode;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.simulation.XboxControllerSim;
 
 class RobotContainerTest {
@@ -139,6 +140,28 @@ class RobotContainerTest {
     FakeDriverStation.enableTeleop();
     loop(2);
     assertEquals(List.of("Teleop Drive"), driveCommands());
+  }
+
+  // Drive isn't controllable while disabled, so the scheduler cancels its commands on disable.
+  @Test
+  void aCanceledAutoDoesNotComeBackOnEnable() {
+    FakeDriverStation.enableAuto();
+    var drive = container.drive();
+    Command auto =
+        drive.runRepeatedly(() -> drive.runVelocity(new ChassisVelocities(1, 0, 0))).named("Auto");
+    container.scheduler().schedule(auto);
+    loop(3);
+    assertEquals(1.0, frontLeftMetersPerSec(), EPSILON);
+
+    FakeDriverStation.disable();
+    loop(1);
+    assertFalse(container.scheduler().isScheduledOrRunning(auto));
+
+    FakeDriverStation.enableAuto();
+    loop(3);
+
+    assertEquals(List.of(), driveCommands());
+    assertTrue(modules[0].driveNeutral);
   }
 
   // No opmode at first, then one gets picked. The bindings from before are still good, so
