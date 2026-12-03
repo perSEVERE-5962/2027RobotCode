@@ -2,6 +2,7 @@ package first.robot;
 
 import first.robot.config.RobotConfig;
 import first.robot.subsystems.drive.io.GyroIO;
+import first.robot.subsystems.drive.io.GyroIOPigeon2;
 import first.robot.subsystems.drive.io.ModuleIO;
 import first.robot.subsystems.drive.io.ModuleIOSpark;
 import first.robot.subsystems.drive.io.ModuleIOTalonFX;
@@ -61,9 +62,12 @@ public final class IoFactory {
           };
     }
     // Sim has no gyro, so its heading comes from the wheels.
-    // REAL gets the Pigeon 2 IO once it exists (#23).
     // Replaying a sim log raises the gyro alert. Replay can't tell the log came from sim until
     // the robot identity gets read from the log (#77).
-    return new DriveIO(mode != Constants.Mode.SIM, new GyroIO() {}, modules);
+    GyroIO gyro =
+        mode == Constants.Mode.REAL
+            ? new GyroIOPigeon2(drive.gyroBusId(), drive.gyroCanId())
+            : new GyroIO() {};
+    return new DriveIO(mode != Constants.Mode.SIM, gyro, modules);
   }
 }

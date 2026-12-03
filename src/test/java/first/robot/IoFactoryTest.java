@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import first.robot.config.RobotConfig;
 import first.robot.config.RobotConfig.CameraConfig;
 import first.robot.subsystems.drive.io.GyroIOInputsAutoLogged;
+import first.robot.subsystems.drive.io.GyroIOPigeon2;
 import first.robot.subsystems.drive.io.ModuleIOInputsAutoLogged;
 import first.robot.subsystems.drive.io.ModuleIOSpark;
 import first.robot.subsystems.drive.io.ModuleIOSparkSim;
@@ -34,6 +35,7 @@ class IoFactoryTest {
     var io = IoFactory.drive(Constants.Mode.REAL, RobotIdentity.PRACTICE_BOT, config);
 
     assertTrue(io.gyroInstalled());
+    assertInstanceOf(GyroIOPigeon2.class, io.gyro());
     assertEquals(4, io.modules().length);
     for (var module : io.modules()) {
       assertFalse(module instanceof ModuleIOSparkSim, "the real robot got simulated motors");
@@ -48,6 +50,7 @@ class IoFactoryTest {
     var io = IoFactory.drive(Constants.Mode.REAL, RobotIdentity.COMP_BOT, config);
 
     assertTrue(io.gyroInstalled());
+    assertInstanceOf(GyroIOPigeon2.class, io.gyro());
     assertEquals(4, io.modules().length);
     for (var module : io.modules()) {
       assertFalse(module instanceof ModuleIOTalonFXSim, "the real robot got simulated motors");

@@ -267,6 +267,14 @@ public class Drive implements Mechanism {
     noteRequest();
   }
 
+  /** Runs every turn motor at the same voltage, to see which way positive turns the modules. */
+  public void runSteerCheck(double volts) {
+    for (var module : modules) {
+      module.runSteerCheck(volts);
+    }
+    noteRequest();
+  }
+
   /** Average wheel speed in radians per second. */
   public double getCharacterizationVelocity() {
     double total = 0.0;

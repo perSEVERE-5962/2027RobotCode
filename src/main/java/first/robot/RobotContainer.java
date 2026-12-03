@@ -18,6 +18,7 @@ import org.wpilib.util.Alert;
 /** Owns the robot's scheduler, its mechanisms and the driver's controls. */
 public class RobotContainer {
   private static final int DRIVER_PORT = 0;
+  static final double STEER_CHECK_VOLTS = 1.0;
 
   static final Alert CONTROLLER_ALERT =
       new Alert(
@@ -38,6 +39,7 @@ public class RobotContainer {
   private final Command zeroHeading;
   private final Command printWheelOffsets;
   private final Command characterizeFeedforward;
+  private final Command steerCheck;
   private final Command runPickedAuto;
   private final Trigger autoEnabled = new Trigger(scheduler, RobotState::isAutonomousEnabled);
 
@@ -78,6 +80,11 @@ public class RobotContainer {
         Command.noRequirements(coroutine -> System.out.print(drive.wheelOffsetReport()))
             .named("Print Wheel Offsets");
     characterizeFeedforward = FeedforwardCharacterization.create(drive);
+    steerCheck =
+        drive
+            .runRepeatedly(() -> drive.runSteerCheck(STEER_CHECK_VOLTS))
+            .whenExited(drive::stop)
+            .named("Steer Check");
     var autos = new Autos(drive, config.caps());
     autos.publish();
     // The pick is read when auto starts. The driver can change it any time before that.
@@ -129,6 +136,7 @@ public class RobotContainer {
     } else if (mode == RobotMode.UTILITY) {
       driver.a().onTrue(printWheelOffsets);
       driver.b().whileTrue(characterizeFeedforward);
+      driver.x().whileTrue(steerCheck);
     }
   }
 
