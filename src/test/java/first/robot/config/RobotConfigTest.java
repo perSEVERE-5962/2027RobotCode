@@ -7,17 +7,20 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import first.robot.RobotIdentity;
+import first.robot.config.RobotConfig.CameraConfig;
 import first.robot.config.RobotConfig.DriveConfig;
 import first.robot.config.RobotConfig.ModuleConfig;
 import first.robot.config.RobotConfig.SpeedCaps;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.OptionalInt;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Transform3d;
 import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
 
@@ -58,6 +61,25 @@ class RobotConfigTest {
     assertEquals(6.75, drive.driveGearRatio());
     assertEquals(12.8, drive.turnGearRatio());
     assertEquals(new SpeedCaps(4.0, 3.0, 3.0), config.caps());
+  }
+
+  @ParameterizedTest
+  @EnumSource(RobotIdentity.class)
+  void cameraListIsEmpty(RobotIdentity identity) {
+    assertEquals(List.of(), RobotConfig.forIdentity(identity).cameras());
+  }
+
+  @Test
+  void camerasCannotBeChangedAfterConstruction() {
+    var base = RobotConfig.forIdentity(RobotIdentity.COMP_BOT);
+    var cameras = new ArrayList<CameraConfig>();
+    cameras.add(new CameraConfig("front", new Transform3d()));
+    var config = new RobotConfig(base.drive(), base.caps(), cameras);
+
+    cameras.clear();
+
+    assertEquals(1, config.cameras().size());
+    assertThrows(UnsupportedOperationException.class, () -> config.cameras().clear());
   }
 
   @Test

@@ -16,9 +16,13 @@ public final class IoFactory {
 
   public record DriveIO(boolean gyroInstalled, GyroIO gyro, ModuleIO[] modules) {}
 
-  // No cameras yet. Each one gets an entry here once it's in the config (#58).
   public static VisionIO[] vision(Constants.Mode mode, RobotConfig config) {
-    return new VisionIO[0];
+    var cameras = new VisionIO[config.cameras().size()];
+    for (int i = 0; i < cameras.length; i++) {
+      // Every camera reads nothing until the PhotonVision IO exists (#56). Replay keeps this one.
+      cameras[i] = new VisionIO() {};
+    }
+    return cameras;
   }
 
   public static DriveIO drive(Constants.Mode mode, RobotIdentity identity, RobotConfig config) {

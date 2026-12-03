@@ -4,6 +4,7 @@ import first.robot.RobotIdentity;
 import java.util.List;
 import java.util.OptionalInt;
 import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Transform3d;
 import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.kinematics.SwerveDriveKinematics;
 
@@ -13,7 +14,11 @@ import org.wpilib.math.kinematics.SwerveDriveKinematics;
  *
  * <p>Most of these numbers are placeholders right now.
  */
-public record RobotConfig(DriveConfig drive, SpeedCaps caps) {
+public record RobotConfig(DriveConfig drive, SpeedCaps caps, List<CameraConfig> cameras) {
+
+  public RobotConfig {
+    cameras = List.copyOf(cameras);
+  }
 
   // encoderCanId is empty on R2 because the steer controller reads the absolute encoder itself.
   // The comp modules get their own CANcoders.
@@ -46,6 +51,10 @@ public record RobotConfig(DriveConfig drive, SpeedCaps caps) {
           modules.stream().map(ModuleConfig::location).toArray(Translation2d[]::new));
     }
   }
+
+  // One AprilTag camera. The name has to match the camera's name in PhotonVision, and the
+  // transform is from the center of the robot on the floor to the lens.
+  public record CameraConfig(String name, Transform3d robotToCamera) {}
 
   // Rough speed limits. Teleop gets a lower cap than the max.
   public record SpeedCaps(
@@ -92,7 +101,9 @@ public record RobotConfig(DriveConfig drive, SpeedCaps caps) {
             WHEEL_RADIUS_METERS,
             DRIVE_GEAR_RATIO,
             TURN_GEAR_RATIO),
-        new SpeedCaps(4.0, 3.0, 3.0));
+        new SpeedCaps(4.0, 3.0, 3.0),
+        // No cameras on either robot. Each camera gets a CameraConfig here once it's mounted.
+        List.of());
   }
 
   private static ModuleConfig corner(

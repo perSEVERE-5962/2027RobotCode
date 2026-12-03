@@ -54,7 +54,8 @@ class SimDriveTest {
             drive.wheelRadiusMeters(),
             drive.driveGearRatio(),
             drive.turnGearRatio()),
-        sim.caps());
+        sim.caps(),
+        sim.cameras());
   }
 
   private void loop(int loops) {
