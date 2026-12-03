@@ -17,6 +17,9 @@ import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.math.kinematics.SwerveDriveKinematics;
 import org.wpilib.math.kinematics.SwerveModulePosition;
 import org.wpilib.math.kinematics.SwerveModuleVelocity;
+import org.wpilib.math.linalg.Matrix;
+import org.wpilib.math.numbers.N1;
+import org.wpilib.math.numbers.N3;
 import org.wpilib.util.Alert;
 
 /**
@@ -289,6 +292,11 @@ public class Drive implements Mechanism {
   public void setPose(Pose2d pose) {
     var positions = lastPositions != null ? lastPositions : getModulePositions();
     poseEstimator.resetPosition(heading, positions, pose);
+  }
+
+  /** timestampSeconds is when the picture was taken. */
+  public void addVisionMeasurement(Pose2d pose, double timestampSeconds, Matrix<N3, N1> stdDevs) {
+    poseEstimator.addVisionMeasurement(pose, timestampSeconds, stdDevs);
   }
 
   /** One line per module with the offset to put in config, for when the wheels are squared up. */

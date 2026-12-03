@@ -9,6 +9,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import first.robot.config.RobotConfig;
 import first.robot.subsystems.drive.io.FakeGyroIO;
 import first.robot.subsystems.drive.io.FakeModuleIO;
+import first.robot.subsystems.vision.io.FakeVisionIO;
+import first.robot.subsystems.vision.io.VisionIO.PoseObservation;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.util.ArrayList;
@@ -18,7 +20,9 @@ import org.junit.jupiter.api.Test;
 import org.wpilib.command3.Command;
 import org.wpilib.hardware.hal.RobotMode;
 import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Rotation3d;
 import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.simulation.XboxControllerSim;
 
@@ -27,6 +31,7 @@ class RobotContainerTest {
 
   private final RobotConfig config = RobotConfig.forIdentity(RobotIdentity.SIM);
   private final FakeModuleIO[] modules = FakeModuleIO.four();
+  private final FakeVisionIO camera = new FakeVisionIO();
   private RobotContainer container;
   private XboxControllerSim pad;
 
@@ -34,7 +39,8 @@ class RobotContainerTest {
   void startTeleopWithHandsOff() {
     // The fake DS starts HAL, and HAL has to be up before a simulated controller gets made.
     FakeDriverStation.enableTeleop();
-    container = new RobotContainer(config, new IoFactory.DriveIO(true, new FakeGyroIO(), modules));
+    container =
+        new RobotContainer(config, new IoFactory.DriveIO(true, new FakeGyroIO(), modules), camera);
     pad = new XboxControllerSim(0);
     pad.setLeftX(0);
     pad.setLeftY(0);
@@ -307,6 +313,20 @@ class RobotContainerTest {
     FakeDriverStation.send();
     loop(2);
     assertEquals(List.of(), driveCommands());
+  }
+
+  @Test
+  void cameraPosesReachTheDrive() {
+    container.drive().setPose(new Pose2d(2, 2, Rotation2d.ZERO));
+
+    for (int i = 1; i <= 100; i++) {
+      camera.pending.add(
+          new PoseObservation(
+              i * FakeModuleIO.LOOP_SECONDS, new Pose3d(2.5, 2, 0, Rotation3d.ZERO), 0.0, 2, 2.0));
+      container.periodic();
+    }
+
+    assertEquals(2.5, container.drive().getPose().getX(), 0.05);
   }
 
   @Test
