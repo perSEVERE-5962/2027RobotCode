@@ -1,0 +1,241 @@
+package first.robot.subsystems.drive;
+
+import first.robot.config.RobotConfig;
+import first.robot.subsystems.drive.io.GyroIO;
+import first.robot.subsystems.drive.io.GyroIOInputsAutoLogged;
+import first.robot.subsystems.drive.io.ModuleIO;
+import org.littletonrobotics.junction.LoggedRobot;
+import org.littletonrobotics.junction.Logger;
+import org.wpilib.command3.Mechanism;
+import org.wpilib.command3.Scheduler;
+import org.wpilib.driverstation.RobotState;
+import org.wpilib.math.estimator.SwerveDrivePoseEstimator;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.kinematics.ChassisVelocities;
+import org.wpilib.math.kinematics.SwerveDriveKinematics;
+import org.wpilib.math.kinematics.SwerveModulePosition;
+import org.wpilib.math.kinematics.SwerveModuleVelocity;
+
+/**
+ * The swerve drive. Commands call runVelocity() with robot-relative velocities, and this is the
+ * only class that sends anything to the modules.
+ *
+ * <p>v3 mechanisms don't get a periodic() call from the scheduler. Whoever owns the Drive has to
+ * call periodic() every loop, before the scheduler runs.
+ */
+public class Drive implements Mechanism {
+  private static final SwerveModuleVelocity[] NO_SETPOINTS = new SwerveModuleVelocity[0];
+
+  private final Scheduler scheduler;
+  private final GyroIO gyroIO;
+  private final GyroIOInputsAutoLogged gyroInputs = new GyroIOInputsAutoLogged();
+  private final Module[] modules;
+  private final Rotation2d[] xAngles;
+  private final SwerveDriveKinematics kinematics;
+  private final SwerveDrivePoseEstimator poseEstimator;
+  private final double maxSpeedMetersPerSec;
+
+  // The heading we give the pose estimator. It's the gyro yaw plus gyroOffset, or the wheels'
+  // guess while the gyro is gone.
+  private Rotation2d heading = Rotation2d.ZERO;
+  private Rotation2d gyroOffset = Rotation2d.ZERO;
+  private boolean gyroWasConnected;
+  // Null until the first wheel reading comes in.
+  private SwerveModulePosition[] lastPositions;
+  private int invalidRequests;
+
+  public Drive(RobotConfig config, GyroIO gyroIO, ModuleIO[] moduleIOs, Scheduler scheduler) {
+    var moduleConfigs = config.drive().modules();
+    if (moduleIOs.length != moduleConfigs.size()) {
+      throw new IllegalArgumentException(
+          "got " + moduleIOs.length + " module IOs for " + moduleConfigs.size() + " modules");
+    }
+    this.scheduler = scheduler;
+    this.gyroIO = gyroIO;
+    maxSpeedMetersPerSec = config.caps().maxSpeedMetersPerSec();
+    kinematics = config.drive().kinematics();
+
+    modules = new Module[moduleIOs.length];
+    xAngles = new Rotation2d[moduleIOs.length];
+    var startPositions = new SwerveModulePosition[moduleIOs.length];
+    for (int i = 0; i < modules.length; i++) {
+      var moduleConfig = moduleConfigs.get(i);
+      modules[i] =
+          new Module(moduleIOs[i], moduleConfig.name(), config.drive().wheelRadiusMeters());
+      xAngles[i] = new Rotation2d(moduleConfig.location().getX(), moduleConfig.location().getY());
+      startPositions[i] = new SwerveModulePosition();
+    }
+    poseEstimator = new SwerveDrivePoseEstimator(kinematics, heading, startPositions, Pose2d.ZERO);
+  }
+
+  @Override
+  public String getName() {
+    return "Drive";
+  }
+
+  // Mechanism defaults to Scheduler.getDefault(), which RobotContainer doesn't use.
+  @Override
+  public Scheduler getRegisteredScheduler() {
+    return scheduler;
+  }
+
+  public void periodic() {
+    gyroIO.updateInputs(gyroInputs);
+    Logger.processInputs("Drive/Gyro", gyroInputs);
+    for (var module : modules) {
+      module.periodic();
+    }
+
+    // A motor controller keeps running its last setpoint by itself, so clear it while disabled.
+    if (RobotState.isDisabled()) {
+      stop();
+    }
+
+    updateOdometry();
+    var measured = getModuleVelocities();
+    Logger.recordOutput("Drive/Measured", measured);
+    Logger.recordOutput("Drive/MeasuredVelocities", kinematics.toChassisVelocities(measured));
+    Logger.recordOutput("Drive/Pose", getPose());
+    Logger.recordOutput("Drive/InvalidRequests", invalidRequests);
+  }
+
+  private void updateOdometry() {
+    int samples = Integer.MAX_VALUE;
+    for (var module : modules) {
+      samples = Math.min(samples, module.getOdometryPositions().length);
+    }
+    double[] timestamps = modules[0].getOdometryTimestamps();
+
+    for (int sample = 0; sample < samples; sample++) {
+      var positions = new SwerveModulePosition[modules.length];
+      for (int i = 0; i < modules.length; i++) {
+        positions[i] = modules[i].getOdometryPositions()[sample];
+      }
+      boolean gyroConnected = gyroInputs.connected;
+      Rotation2d yaw =
+          sample < gyroInputs.odometryYawPositions.length
+              ? gyroInputs.odometryYawPositions[sample]
+              : gyroInputs.yawPosition;
+
+      if (lastPositions == null) {
+        // The first reading only sets the starting point, so a drive position that doesn't
+        // start at 0 can't move the pose.
+        lastPositions = positions;
+        if (gyroConnected) {
+          gyroOffset = heading.minus(yaw);
+        }
+        gyroWasConnected = gyroConnected;
+        poseEstimator.resetPosition(heading, positions, getPose());
+        continue;
+      }
+
+      Rotation2d wheelHeading =
+          heading.plus(new Rotation2d(kinematics.toTwist2d(lastPositions, positions).dtheta));
+      if (gyroConnected) {
+        // The gyro just showed up or came back. Line it up with the heading we tracked from the
+        // wheels so the pose doesn't jump.
+        if (!gyroWasConnected) {
+          gyroOffset = wheelHeading.minus(yaw);
+        }
+        heading = yaw.plus(gyroOffset);
+      } else {
+        heading = wheelHeading;
+      }
+      gyroWasConnected = gyroConnected;
+      lastPositions = positions;
+      poseEstimator.updateWithTime(timestamps[sample], heading, positions);
+    }
+  }
+
+  /** Drives at robot-relative velocities. Wheel speeds get scaled down to the configured max. */
+  public void runVelocity(ChassisVelocities velocities) {
+    Logger.recordOutput("Drive/Requested", velocities);
+    if (!Double.isFinite(velocities.vx)
+        || !Double.isFinite(velocities.vy)
+        || !Double.isFinite(velocities.omega)) {
+      invalidRequests++;
+      stop();
+      return;
+    }
+
+    if (velocities.vx == 0.0 && velocities.vy == 0.0 && velocities.omega == 0.0) {
+      // At zero speed the kinematics hand back the last angles they were asked for, which can be
+      // from before the wheels got pushed around. Use where the wheels really are so they don't
+      // turn.
+      kinematics.resetHeadings(getModuleAngles());
+    }
+    runModules(velocities);
+  }
+
+  /** Puts every motor in neutral. */
+  public void stop() {
+    for (var module : modules) {
+      module.stop();
+    }
+    Logger.recordOutput("Drive/Setpoints", NO_SETPOINTS);
+    Logger.recordOutput("Drive/SetpointsOptimized", NO_SETPOINTS);
+  }
+
+  /** Stops and turns the wheels into an X so the robot is hard to push. */
+  public void stopWithX() {
+    kinematics.resetHeadings(xAngles);
+    runModules(new ChassisVelocities());
+  }
+
+  private void runModules(ChassisVelocities velocities) {
+    var setpoints =
+        SwerveDriveKinematics.desaturateWheelVelocities(
+            kinematics.toSwerveModuleVelocities(
+                velocities.discretize(LoggedRobot.defaultPeriodSecs)),
+            maxSpeedMetersPerSec);
+    var optimized = new SwerveModuleVelocity[modules.length];
+    for (int i = 0; i < modules.length; i++) {
+      optimized[i] = modules[i].runSetpoint(setpoints[i]);
+    }
+    Logger.recordOutput("Drive/Setpoints", setpoints);
+    Logger.recordOutput("Drive/SetpointsOptimized", optimized);
+  }
+
+  public Pose2d getPose() {
+    return poseEstimator.getEstimatedPosition();
+  }
+
+  public Rotation2d getRotation() {
+    return getPose().getRotation();
+  }
+
+  public void setPose(Pose2d pose) {
+    var positions = lastPositions != null ? lastPositions : getModulePositions();
+    poseEstimator.resetPosition(heading, positions, pose);
+  }
+
+  /** Measured robot-relative velocities. */
+  public ChassisVelocities getChassisVelocities() {
+    return kinematics.toChassisVelocities(getModuleVelocities());
+  }
+
+  private Rotation2d[] getModuleAngles() {
+    var angles = new Rotation2d[modules.length];
+    for (int i = 0; i < modules.length; i++) {
+      angles[i] = modules[i].getAngle();
+    }
+    return angles;
+  }
+
+  private SwerveModulePosition[] getModulePositions() {
+    var positions = new SwerveModulePosition[modules.length];
+    for (int i = 0; i < modules.length; i++) {
+      positions[i] = modules[i].getPosition();
+    }
+    return positions;
+  }
+
+  private SwerveModuleVelocity[] getModuleVelocities() {
+    var velocities = new SwerveModuleVelocity[modules.length];
+    for (int i = 0; i < modules.length; i++) {
+      velocities[i] = modules[i].getVelocity();
+    }
+    return velocities;
+  }
+}
