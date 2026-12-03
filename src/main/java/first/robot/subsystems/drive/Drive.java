@@ -27,6 +27,11 @@ import org.wpilib.math.kinematics.SwerveModuleVelocity;
 public class Drive implements Mechanism {
   private static final SwerveModuleVelocity[] NO_SETPOINTS = new SwerveModuleVelocity[0];
 
+  // periodic() runs before the scheduler, so a normal loop counts 1 and the drive stops on the
+  // fourth periodic() after the last request, about 80 ms.
+  // The 80 ms hasn't been checked against real loop times on the robot (#52).
+  static final int MAX_LOOPS_WITHOUT_REQUEST = 3;
+
   private final Scheduler scheduler;
   private final GyroIO gyroIO;
   private final GyroIOInputsAutoLogged gyroInputs = new GyroIOInputsAutoLogged();
@@ -44,6 +49,9 @@ public class Drive implements Mechanism {
   // Null until the first wheel reading comes in.
   private SwerveModulePosition[] lastPositions;
   private int invalidRequests;
+  private boolean driving;
+  private int loopsSinceRequest;
+  private boolean requestTimedOut;
 
   public Drive(RobotConfig config, GyroIO gyroIO, ModuleIO[] moduleIOs, Scheduler scheduler) {
     var moduleConfigs = config.drive().modules();
@@ -87,9 +95,13 @@ public class Drive implements Mechanism {
       module.periodic();
     }
 
-    // A motor controller keeps running its last setpoint by itself, so clear it while disabled.
+    // A motor controller keeps running its last setpoint by itself. Clear it while disabled, and
+    // when whatever was driving stops asking.
     if (RobotState.isDisabled()) {
       stop();
+    } else if (driving && ++loopsSinceRequest > MAX_LOOPS_WITHOUT_REQUEST) {
+      stop();
+      requestTimedOut = true;
     }
 
     updateOdometry();
@@ -98,6 +110,7 @@ public class Drive implements Mechanism {
     Logger.recordOutput("Drive/MeasuredVelocities", kinematics.toChassisVelocities(measured));
     Logger.recordOutput("Drive/Pose", getPose());
     Logger.recordOutput("Drive/InvalidRequests", invalidRequests);
+    Logger.recordOutput("Drive/RequestTimedOut", requestTimedOut);
   }
 
   private void updateOdometry() {
@@ -173,6 +186,7 @@ public class Drive implements Mechanism {
     for (var module : modules) {
       module.stop();
     }
+    driving = false;
     Logger.recordOutput("Drive/Setpoints", NO_SETPOINTS);
     Logger.recordOutput("Drive/SetpointsOptimized", NO_SETPOINTS);
   }
@@ -189,6 +203,9 @@ public class Drive implements Mechanism {
             kinematics.toSwerveModuleVelocities(
                 velocities.discretize(LoggedRobot.defaultPeriodSecs)),
             maxSpeedMetersPerSec);
+    driving = true;
+    loopsSinceRequest = 0;
+    requestTimedOut = false;
     var optimized = new SwerveModuleVelocity[modules.length];
     for (int i = 0; i < modules.length; i++) {
       optimized[i] = modules[i].runSetpoint(setpoints[i]);
