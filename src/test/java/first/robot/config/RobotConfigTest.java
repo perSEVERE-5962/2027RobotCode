@@ -23,6 +23,7 @@ import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Transform3d;
 import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
+import org.wpilib.math.system.DCMotor;
 
 class RobotConfigTest {
   private static final double EPSILON = 1e-9;
@@ -33,16 +34,31 @@ class RobotConfigTest {
     var drive = config.drive();
 
     assertEquals(4, drive.modules().size());
-    assertCorner(drive.modules().get(0), "FrontLeft", 10, 11, OptionalInt.of(12), 0.3, 0.3);
-    assertCorner(drive.modules().get(1), "FrontRight", 20, 21, OptionalInt.of(22), 0.3, -0.3);
-    assertCorner(drive.modules().get(2), "BackLeft", 30, 31, OptionalInt.of(32), -0.3, 0.3);
-    assertCorner(drive.modules().get(3), "BackRight", 40, 41, OptionalInt.of(42), -0.3, -0.3);
+    // 10.875 inches, worked out next to COMP in RobotConfig.
+    double half = 0.276225;
+    assertCorner(drive.modules().get(0), "FrontLeft", 10, 11, OptionalInt.of(12), half, half);
+    assertCorner(drive.modules().get(1), "FrontRight", 20, 21, OptionalInt.of(22), half, -half);
+    assertCorner(drive.modules().get(2), "BackLeft", 30, 31, OptionalInt.of(32), -half, half);
+    assertCorner(drive.modules().get(3), "BackRight", 40, 41, OptionalInt.of(42), -half, -half);
     assertEquals(2, drive.gyroBusId());
     assertEquals(50, drive.gyroCanId());
-    assertEquals(0.0508, drive.wheelRadiusMeters());
-    assertEquals(6.75, drive.driveGearRatio());
-    assertEquals(12.8, drive.turnGearRatio());
+    assertEquals(0.0508, drive.wheelRadiusMeters(), EPSILON);
+    assertEquals(6.03, drive.driveGearRatio(), 0.005);
+    assertEquals(26.09, drive.turnGearRatio(), 0.005);
     assertEquals(new SpeedCaps(4.0, 3.0, 3.0), config.caps());
+  }
+
+  // Wheel speeds get capped at maxSpeed, so it has to be a speed the motors can reach.
+  @Test
+  void compMaxSpeedIsBelowTheKrakenFreeSpeed() {
+    var config = RobotConfig.forIdentity(RobotIdentity.COMP_BOT);
+    var drive = config.drive();
+
+    double freeSpeedMetersPerSec =
+        DCMotor.getKrakenX60(1).freeSpeed / drive.driveGearRatio() * drive.wheelRadiusMeters();
+
+    assertEquals(5.35, freeSpeedMetersPerSec, 0.01);
+    assertTrue(config.caps().maxSpeedMetersPerSec() < freeSpeedMetersPerSec);
   }
 
   @Test
