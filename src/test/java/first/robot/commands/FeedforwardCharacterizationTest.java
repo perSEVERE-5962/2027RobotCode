@@ -47,6 +47,27 @@ class FeedforwardCharacterizationTest {
   }
 
   @Test
+  void reportCatchesAConstantSpeedThatRoundsOff() {
+    var fit = new Fit();
+    for (double volts : new double[] {0.5, 0.6, 0.7, 0.8, 0.9}) {
+      fit.add(0.2, volts);
+    }
+
+    assertTrue(
+        Double.isFinite(fit.kV()), "rounding leaves kV finite here, so infinity alone misses it");
+    assertTrue(FeedforwardCharacterization.report(fit).contains("never changed"));
+  }
+
+  @Test
+  void reportCatchesSpeedsAHairApart() {
+    var fit = new Fit();
+    fit.add(1.0, 1.0);
+    fit.add(1.0 + 1e-9, 2.0);
+
+    assertTrue(FeedforwardCharacterization.report(fit).contains("never changed"));
+  }
+
+  @Test
   void rampOnTheDriveRecoversItsFeedforward() {
     FakeDriverStation.enableTeleop();
     var modules = FakeModuleIO.four();
