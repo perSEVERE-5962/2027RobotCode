@@ -1,5 +1,6 @@
 package first.robot;
 
+import first.robot.commands.Autos;
 import first.robot.commands.FeedforwardCharacterization;
 import first.robot.commands.TeleopDrive;
 import first.robot.config.RobotConfig;
@@ -8,6 +9,7 @@ import first.robot.subsystems.vision.Vision;
 import first.robot.subsystems.vision.io.VisionIO;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Scheduler;
+import org.wpilib.command3.Trigger;
 import org.wpilib.command3.button.CommandXboxController;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.hardware.hal.RobotMode;
@@ -36,6 +38,8 @@ public class RobotContainer {
   private final Command zeroHeading;
   private final Command printWheelOffsets;
   private final Command characterizeFeedforward;
+  private final Command runPickedAuto;
+  private final Trigger autoEnabled = new Trigger(scheduler, RobotState::isAutonomousEnabled);
 
   // The DS mode and opmode the bindings were last set up for.
   private RobotMode boundMode = RobotMode.UNKNOWN;
@@ -74,6 +78,11 @@ public class RobotContainer {
         Command.noRequirements(coroutine -> System.out.print(drive.wheelOffsetReport()))
             .named("Print Wheel Offsets");
     characterizeFeedforward = FeedforwardCharacterization.create(drive);
+    var autos = new Autos(drive, config.caps());
+    autos.publish();
+    // The pick is read when auto starts. The driver can change it any time before that.
+    runPickedAuto =
+        Command.noRequirements(coroutine -> coroutine.await(autos.selected())).named("Auto");
   }
 
   public void periodic() {
@@ -115,6 +124,8 @@ public class RobotContainer {
       drive.setDefaultCommand(teleopDrive);
       driver.x().whileTrue(lockWheels);
       driver.menu().onTrue(zeroHeading);
+    } else if (mode == RobotMode.AUTONOMOUS) {
+      autoEnabled.onTrue(runPickedAuto);
     } else if (mode == RobotMode.UTILITY) {
       driver.a().onTrue(printWheelOffsets);
       driver.b().whileTrue(characterizeFeedforward);

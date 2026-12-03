@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import first.robot.commands.Autos;
 import first.robot.config.RobotConfig;
 import first.robot.subsystems.drive.io.FakeGyroIO;
 import first.robot.subsystems.drive.io.FakeModuleIO;
@@ -14,7 +15,9 @@ import first.robot.subsystems.vision.io.VisionIO.PoseObservation;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.wpilib.command3.Command;
@@ -24,6 +27,7 @@ import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Rotation3d;
 import org.wpilib.math.kinematics.ChassisVelocities;
+import org.wpilib.simulation.DriverStationSim;
 import org.wpilib.simulation.XboxControllerSim;
 
 class RobotContainerTest {
@@ -327,6 +331,136 @@ class RobotContainerTest {
     }
 
     assertEquals(2.5, container.drive().getPose().getX(), 0.05);
+  }
+
+  @Test
+  void pickedAutoRunsEveryTimeAutoIsEnabled() {
+    FakeDriverStation.pick(RobotMode.AUTONOMOUS, Autos.DRIVE_FORWARD, false);
+    loop(5);
+    assertEquals(List.of(), driveCommands());
+
+    FakeDriverStation.pick(RobotMode.AUTONOMOUS, Autos.DRIVE_FORWARD, true);
+    loop(2);
+    assertEquals(List.of("Drive To Pose"), driveCommands());
+    loop(200);
+
+    assertEquals(List.of(), driveCommands());
+    assertEquals(1.0, container.drive().getPose().getX(), 0.05);
+    assertTrue(modules[0].driveNeutral);
+
+    FakeDriverStation.disable();
+    loop(2);
+    FakeDriverStation.pick(RobotMode.AUTONOMOUS, Autos.DRIVE_FORWARD, true);
+    loop(200);
+
+    assertEquals(2.0, container.drive().getPose().getX(), 0.1);
+  }
+
+  @Test
+  void autoPickedLateStillRuns() {
+    FakeDriverStation.enableAuto();
+    FakeDriverStation.disable();
+    loop(2);
+    FakeDriverStation.pick(RobotMode.AUTONOMOUS, Autos.DRIVE_FORWARD, false);
+    loop(2);
+
+    FakeDriverStation.pick(RobotMode.AUTONOMOUS, Autos.DRIVE_FORWARD, true);
+    loop(200);
+
+    assertEquals(1.0, container.drive().getPose().getX(), 0.05);
+  }
+
+  @Test
+  void autoCutShortByDisableCanRunAgain() {
+    FakeDriverStation.pick(RobotMode.AUTONOMOUS, Autos.DRIVE_FORWARD, true);
+    loop(10);
+    assertEquals(List.of("Drive To Pose"), driveCommands());
+
+    FakeDriverStation.disable();
+    loop(2);
+    assertEquals(List.of(), driveCommands());
+    assertTrue(modules[0].driveNeutral);
+    double stoppedAt = container.drive().getPose().getX();
+    assertTrue(stoppedAt < 0.9, "it should have been cut short, got to " + stoppedAt);
+
+    // The second run aims one meter past wherever the first one was stopped.
+    FakeDriverStation.pick(RobotMode.AUTONOMOUS, Autos.DRIVE_FORWARD, true);
+    loop(200);
+
+    assertEquals(List.of(), driveCommands());
+    assertEquals(stoppedAt + 1.0, container.drive().getPose().getX(), 0.05);
+  }
+
+  @Test
+  void teleopEntryComesBackAfterADisable() {
+    FakeDriverStation.pick(RobotMode.TELEOPERATED, Autos.TELEOP, true);
+    loop(2);
+    FakeDriverStation.pick(RobotMode.TELEOPERATED, Autos.TELEOP, false);
+    loop(2);
+    assertEquals(List.of(), driveCommands());
+
+    FakeDriverStation.pick(RobotMode.TELEOPERATED, Autos.TELEOP, true);
+    loop(2);
+    var teleop = container.drive().getDefaultCommand();
+    int run = container.scheduler().runId(teleop);
+    loop(5);
+
+    assertEquals(List.of("Teleop Drive"), driveCommands());
+    assertEquals(run, container.scheduler().runId(teleop));
+  }
+
+  @Test
+  void autoWithNothingPickedDoesNotMove() {
+    FakeDriverStation.enableAuto();
+
+    loop(20);
+
+    assertEquals(List.of(), driveCommands());
+    assertEquals(0.0, container.drive().getPose().getX(), EPSILON);
+    assertEquals(0, container.schedulerFaults(), container.lastSchedulerFault());
+  }
+
+  @Test
+  void pickingAnotherAutoDropsTheFirstOne() {
+    FakeDriverStation.pick(RobotMode.AUTONOMOUS, Autos.DRIVE_FORWARD, false);
+    loop(2);
+    FakeDriverStation.pick(RobotMode.AUTONOMOUS, Autos.DO_NOTHING, false);
+    loop(2);
+
+    FakeDriverStation.pick(RobotMode.AUTONOMOUS, Autos.DO_NOTHING, true);
+    loop(20);
+
+    assertEquals(List.of(), driveCommands());
+    assertEquals(0.0, container.drive().getPose().getX(), EPSILON);
+    assertEquals(0, container.schedulerFaults(), container.lastSchedulerFault());
+  }
+
+  @Test
+  void opModeListHasAllFourEntries() {
+    var entries = new HashSet<String>();
+    for (var option : DriverStationSim.getOpModeOptions()) {
+      entries.add(option.getMode() + " " + option.name);
+    }
+
+    assertEquals(
+        Set.of(
+            "AUTONOMOUS " + Autos.DO_NOTHING,
+            "AUTONOMOUS " + Autos.DRIVE_FORWARD,
+            "TELEOPERATED " + Autos.TELEOP,
+            "UTILITY " + Autos.BRING_UP),
+        entries);
+  }
+
+  @Test
+  void teleopEntryOnTheListDrives() {
+    FakeDriverStation.pick(RobotMode.TELEOPERATED, Autos.TELEOP, true);
+    pad.setLeftY(-1);
+    FakeDriverStation.send();
+
+    loop(3);
+
+    assertEquals(List.of("Teleop Drive"), driveCommands());
+    assertEquals(config.caps().teleopMetersPerSec(), frontLeftMetersPerSec(), EPSILON);
   }
 
   @Test
