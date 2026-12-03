@@ -44,6 +44,8 @@ public class Vision {
   private final List<VisionIO.PoseObservation> toFuse = new ArrayList<>();
   // How many poses have gotten each verdict since boot, in the order the enum lists them.
   private final int[] verdictCounts = new int[Verdict.values().length];
+  private double newestSentSeconds = Double.NEGATIVE_INFINITY;
+  private int lateCount;
 
   public Vision(PoseConsumer consumer, VisionIO... cameras) {
     this.consumer = consumer;
@@ -84,6 +86,13 @@ public class Vision {
     // oldest first. Otherwise a slower camera's older pose would wipe out a newer one.
     toFuse.sort(Comparator.comparingDouble(VisionIO.PoseObservation::timestampSeconds));
     for (var observation : toFuse) {
+      // A pose older than one already sent still goes in, and the estimator drops the newer ones
+      // when it does. Putting them back needs the estimator's clock and its resets, which only
+      // Drive has, so this just counts how often it happens.
+      if (observation.timestampSeconds() < newestSentSeconds) {
+        lateCount++;
+      }
+      newestSentSeconds = Math.max(newestSentSeconds, observation.timestampSeconds());
       consumer.accept(
           observation.robotPose().toPose2d(),
           observation.timestampSeconds(),
@@ -94,10 +103,15 @@ public class Vision {
     Logger.recordOutput("Vision/Accepted", accepted.toArray(Pose3d[]::new));
     Logger.recordOutput("Vision/Rejected", rejected.toArray(Pose3d[]::new));
     Logger.recordOutput("Vision/VerdictCounts", verdictCounts);
+    Logger.recordOutput("Vision/LateCount", lateCount);
     CAMERA_ALERT.set(anyDisconnected);
   }
 
   int verdictCount(Verdict verdict) {
     return verdictCounts[verdict.ordinal()];
+  }
+
+  int lateCount() {
+    return lateCount;
   }
 }

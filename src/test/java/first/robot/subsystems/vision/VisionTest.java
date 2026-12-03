@@ -67,6 +67,17 @@ class VisionTest {
   }
 
   @Test
+  void aLatePoseStillGoesInAndGetsCounted() {
+    front.pending.add(seen(1.04, 3, 4, 0.0));
+    vision.periodic();
+    back.pending.add(seen(1.02, 5, 6, 0.0));
+    vision.periodic();
+
+    assertEquals(List.of(1.04, 1.02), timestamps);
+    assertEquals(1, vision.lateCount());
+  }
+
+  @Test
   void rejectedPosesAreDropped() {
     front.pending.add(seen(1.0, -3, 4, 0.0));
     front.pending.add(seen(1.02, 3, 4, 0.0));
