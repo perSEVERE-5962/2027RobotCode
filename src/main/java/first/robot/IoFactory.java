@@ -5,7 +5,9 @@ import first.robot.subsystems.drive.io.GyroIO;
 import first.robot.subsystems.drive.io.ModuleIO;
 import first.robot.subsystems.drive.io.ModuleIOSpark;
 import first.robot.subsystems.drive.io.ModuleIOSparkSim;
+import first.robot.subsystems.vision.Vision;
 import first.robot.subsystems.vision.io.VisionIO;
+import first.robot.subsystems.vision.io.VisionIOPhotonVision;
 
 /**
  * Picks the IO classes for the mode and robot we're on. Nothing else should check either one. In
@@ -19,10 +21,24 @@ public final class IoFactory {
   public static VisionIO[] vision(Constants.Mode mode, RobotConfig config) {
     var cameras = new VisionIO[config.cameras().size()];
     for (int i = 0; i < cameras.length; i++) {
-      // Every camera reads nothing until the PhotonVision IO exists (#56). Replay keeps this one.
-      cameras[i] = new VisionIO() {};
+      cameras[i] =
+          switch (mode) {
+            case REAL -> new VisionIOPhotonVision(config.cameras().get(i), Vision.FIELD);
+            // PhotonLib can simulate a camera, but it has to be told where the robot really is,
+            // and sim doesn't track that.
+            case SIM -> new BlindCamera();
+            case REPLAY -> new VisionIO() {};
+          };
     }
     return cameras;
+  }
+
+  /** A sim camera: plugged in, so it doesn't alert, but it never sees a tag. */
+  private static final class BlindCamera implements VisionIO {
+    @Override
+    public void updateInputs(VisionIOInputs inputs) {
+      inputs.connected = true;
+    }
   }
 
   public static DriveIO drive(Constants.Mode mode, RobotIdentity identity, RobotConfig config) {

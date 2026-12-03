@@ -11,6 +11,8 @@ import first.robot.subsystems.drive.io.GyroIOInputsAutoLogged;
 import first.robot.subsystems.drive.io.ModuleIOInputsAutoLogged;
 import first.robot.subsystems.drive.io.ModuleIOSpark;
 import first.robot.subsystems.drive.io.ModuleIOSparkSim;
+import first.robot.subsystems.vision.io.VisionIOInputsAutoLogged;
+import first.robot.subsystems.vision.io.VisionIOPhotonVision;
 import java.util.List;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -99,9 +101,26 @@ class IoFactoryTest {
                 new CameraConfig("back", new Transform3d())));
 
     for (var mode : Constants.Mode.values()) {
-      assertEquals(2, IoFactory.vision(mode, config).length, mode.name());
+      var cameras = IoFactory.vision(mode, config);
+      assertEquals(2, cameras.length, mode.name());
+      assertEquals(
+          mode == Constants.Mode.REAL, cameras[0] instanceof VisionIOPhotonVision, mode.name());
     }
     assertEquals(0, IoFactory.vision(Constants.Mode.REAL, base).length);
+  }
+
+  @Test
+  void simCamerasArePluggedInButSeeNothing() {
+    var base = simConfig();
+    var config =
+        new RobotConfig(
+            base.drive(), base.caps(), List.of(new CameraConfig("front", new Transform3d())));
+    var inputs = new VisionIOInputsAutoLogged();
+
+    IoFactory.vision(Constants.Mode.SIM, config)[0].updateInputs(inputs);
+
+    assertTrue(inputs.connected);
+    assertEquals(0, inputs.poseObservations.length);
   }
 
   private static RobotConfig simConfig() {
