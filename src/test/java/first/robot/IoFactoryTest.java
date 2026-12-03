@@ -9,34 +9,23 @@ import first.robot.config.RobotConfig;
 import first.robot.subsystems.drive.io.GyroIOInputsAutoLogged;
 import first.robot.subsystems.drive.io.ModuleIOInputsAutoLogged;
 import first.robot.subsystems.drive.io.ModuleIOSpark;
+import first.robot.subsystems.drive.io.ModuleIOSparkSim;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
 import org.wpilib.hardware.hal.HAL;
 
+/**
+ * REVLib won't open the same CAN id twice, so the tests that get SPARK modules close them before
+ * the next one runs.
+ */
 class IoFactoryTest {
-  @ParameterizedTest
-  @EnumSource(
-      value = Constants.Mode.class,
-      names = {"SIM", "REPLAY"})
-  void everyModuleGetsAnIOOffTheRobot(Constants.Mode mode) {
-    for (var identity : RobotIdentity.values()) {
-      var config = RobotConfig.forIdentity(identity);
-
-      var io = IoFactory.drive(mode, identity, config);
-
-      assertEquals(config.drive().modules().size(), io.modules().length, identity.name());
-      for (var module : io.modules()) {
-        assertFalse(module instanceof ModuleIOSpark, "hardware IO built off the robot");
-      }
-    }
+  @BeforeAll
+  static void startHal() {
+    assertTrue(HAL.initialize());
   }
 
-  // This is the only test that can build R2's real IO. REVLib throws if the same CAN id is opened
-  // twice in one JVM.
   @Test
   void r2GetsSparkModules() {
-    assertTrue(HAL.initialize());
     var config = RobotConfig.forIdentity(RobotIdentity.PRACTICE_BOT);
 
     var io = IoFactory.drive(Constants.Mode.REAL, RobotIdentity.PRACTICE_BOT, config);
@@ -44,7 +33,8 @@ class IoFactoryTest {
     assertTrue(io.gyroInstalled());
     assertEquals(4, io.modules().length);
     for (var module : io.modules()) {
-      assertInstanceOf(ModuleIOSpark.class, module);
+      assertFalse(module instanceof ModuleIOSparkSim, "the real robot got simulated motors");
+      assertInstanceOf(ModuleIOSpark.class, module).close();
     }
   }
 
@@ -61,13 +51,16 @@ class IoFactoryTest {
   }
 
   @Test
-  void simHasNoGyro() {
+  void simGetsSimulatedSparksAndNoGyro() {
     var io = IoFactory.drive(Constants.Mode.SIM, RobotIdentity.SIM, simConfig());
 
     assertFalse(io.gyroInstalled());
+    assertEquals(4, io.modules().length);
+    for (var module : io.modules()) {
+      assertInstanceOf(ModuleIOSparkSim.class, module).close();
+    }
     var inputs = new GyroIOInputsAutoLogged();
     io.gyro().updateInputs(inputs);
-
     assertFalse(inputs.connected);
   }
 
@@ -76,6 +69,7 @@ class IoFactoryTest {
     var io = IoFactory.drive(Constants.Mode.REPLAY, RobotIdentity.SIM, simConfig());
 
     assertTrue(io.gyroInstalled(), "replay should alert like the robot it's replaying did");
+    assertEquals(4, io.modules().length);
     for (var module : io.modules()) {
       var inputs = new ModuleIOInputsAutoLogged();
       inputs.driveConnected = true;

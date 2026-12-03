@@ -24,7 +24,7 @@ import org.wpilib.system.Timer;
  *
  * <p>REVLib uses motor rotations and RPM. The gear ratio math to and from wheel radians is here.
  */
-public class ModuleIOSpark implements ModuleIO {
+public class ModuleIOSpark implements ModuleIO, AutoCloseable {
   // Starting values. None of these are tuned on R2 yet (#52).
   private static final int DRIVE_CURRENT_LIMIT_AMPS = 40;
   private static final int TURN_CURRENT_LIMIT_AMPS = 20;
@@ -46,7 +46,7 @@ public class ModuleIOSpark implements ModuleIO {
   private final SparkClosedLoopController driveController;
   private final SparkClosedLoopController turnController;
   private final Rotation2d absoluteEncoderOffset;
-  private final double driveGearRatio;
+  final double driveGearRatio;
   private final boolean configured;
   // Drive position counts from the encoder's first answer, so a SPARK that stayed powered
   // through a code restart doesn't look like the wheel jumped. NaN until that answer.
@@ -99,6 +99,13 @@ public class ModuleIOSpark implements ModuleIO {
     DriverStationErrors.reportError(
         "SPARK " + spark.getDeviceId() + " didn't take its config, so its module is off.", false);
     return false;
+  }
+
+  // REVLib won't open the same CAN id twice, so tests have to close what they open.
+  @Override
+  public void close() {
+    driveSpark.close();
+    turnSpark.close();
   }
 
   @Override
