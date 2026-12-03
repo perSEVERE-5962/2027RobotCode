@@ -21,10 +21,6 @@ import org.junit.jupiter.api.Test;
 import org.wpilib.hardware.hal.HAL;
 import org.wpilib.math.geometry.Transform3d;
 
-/**
- * REVLib won't open the same CAN id twice, so the tests that get SPARK modules close them before
- * the next one runs.
- */
 class IoFactoryTest {
   @BeforeAll
   static void startHal() {
@@ -41,7 +37,7 @@ class IoFactoryTest {
     assertEquals(4, io.modules().length);
     for (var module : io.modules()) {
       assertFalse(module instanceof ModuleIOSparkSim, "the real robot got simulated motors");
-      assertInstanceOf(ModuleIOSpark.class, module).close();
+      assertInstanceOf(ModuleIOSpark.class, module);
     }
   }
 
@@ -60,13 +56,13 @@ class IoFactoryTest {
   }
 
   @Test
-  void simGetsSimulatedSparksAndNoGyro() {
+  void simGetsSimulatedTalonsAndNoGyro() {
     var io = IoFactory.drive(Constants.Mode.SIM, RobotIdentity.SIM, simConfig());
 
     assertFalse(io.gyroInstalled());
     assertEquals(4, io.modules().length);
     for (var module : io.modules()) {
-      assertInstanceOf(ModuleIOSparkSim.class, module).close();
+      assertInstanceOf(ModuleIOTalonFXSim.class, module);
     }
     var inputs = new GyroIOInputsAutoLogged();
     io.gyro().updateInputs(inputs);
