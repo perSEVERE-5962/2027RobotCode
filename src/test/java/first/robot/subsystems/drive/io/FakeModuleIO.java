@@ -7,6 +7,7 @@ public class FakeModuleIO implements ModuleIO {
   public static final double LOOP_SECONDS = 0.02;
 
   public Rotation2d angle = Rotation2d.ZERO;
+  public double absoluteRad;
   public double positionRad;
   public double velocityRadPerSec;
   public boolean driveConnected = true;
@@ -27,6 +28,7 @@ public class FakeModuleIO implements ModuleIO {
     inputs.driveVelocityRadPerSec = velocityRadPerSec;
     inputs.turnConnected = turnConnected;
     inputs.turnPosition = angle;
+    inputs.turnAbsoluteRad = absoluteRad;
     inputs.odometryTimestamps = hasSample ? new double[] {timestamp} : new double[0];
     inputs.odometryDrivePositionsRad = hasSample ? new double[] {positionRad} : new double[0];
     inputs.odometryTurnPositions = hasSample ? new Rotation2d[] {angle} : new Rotation2d[0];

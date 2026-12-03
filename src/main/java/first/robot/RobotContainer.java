@@ -30,6 +30,7 @@ public class RobotContainer {
   private final Command teleopDrive;
   private final Command lockWheels;
   private final Command zeroHeading;
+  private final Command printWheelOffsets;
 
   // The DS mode and opmode the bindings were last set up for.
   private RobotMode boundMode = RobotMode.UNKNOWN;
@@ -62,6 +63,10 @@ public class RobotContainer {
             () -> driver.getController().getLeftBumperButton());
     lockWheels = drive.runRepeatedly(drive::stopWithX).named("Lock Wheels");
     zeroHeading = TeleopDrive.zeroHeading(drive);
+    // Needs no mechanism, so it works while disabled with the wheels turned by hand.
+    printWheelOffsets =
+        Command.noRequirements(coroutine -> System.out.print(drive.wheelOffsetReport()))
+            .named("Print Wheel Offsets");
   }
 
   public void periodic() {
@@ -101,6 +106,8 @@ public class RobotContainer {
       drive.setDefaultCommand(teleopDrive);
       driver.x().whileTrue(lockWheels);
       driver.menu().onTrue(zeroHeading);
+    } else if (mode == RobotMode.UTILITY) {
+      driver.a().onTrue(printWheelOffsets);
     }
   }
 

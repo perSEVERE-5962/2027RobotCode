@@ -9,6 +9,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import first.robot.config.RobotConfig;
 import first.robot.subsystems.drive.io.FakeGyroIO;
 import first.robot.subsystems.drive.io.FakeModuleIO;
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,6 +39,7 @@ class RobotContainerTest {
     pad.setLeftX(0);
     pad.setLeftY(0);
     pad.setRightX(0);
+    pad.setAButton(false);
     pad.setXButton(false);
     pad.setMenuButton(false);
     pad.setLeftBumperButton(false);
@@ -269,6 +272,26 @@ class RobotContainerTest {
     loop(1);
 
     assertTrue(RobotContainer.CONTROLLER_ALERT.get());
+  }
+
+  @Test
+  void utilityAPrintsWheelOffsetsWhileDisabled() {
+    FakeDriverStation.selectUtility();
+    modules[1].absoluteRad = 2.5;
+    pad.setAButton(true);
+    FakeDriverStation.send();
+    var console = new ByteArrayOutputStream();
+    var realConsole = System.out;
+    System.setOut(new PrintStream(console));
+    try {
+      loop(2);
+    } finally {
+      System.setOut(realConsole);
+      pad.setAButton(false);
+    }
+
+    assertTrue(
+        console.toString().contains("FrontRight: new Rotation2d(2.5000)"), console.toString());
   }
 
   @Test
