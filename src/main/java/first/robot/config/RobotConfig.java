@@ -7,12 +7,11 @@ import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Transform3d;
 import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.kinematics.SwerveDriveKinematics;
+import org.wpilib.math.util.Units;
 
 /**
  * All the numbers that change between robots. Built once from the identity and passed down by
  * constructor so nothing else has to check which robot it is on.
- *
- * <p>Most of these numbers are placeholders right now.
  */
 public record RobotConfig(DriveConfig drive, SpeedCaps caps, List<CameraConfig> cameras) {
 
@@ -63,17 +62,35 @@ public record RobotConfig(DriveConfig drive, SpeedCaps caps, List<CameraConfig> 
   // Sim uses the comp config so it tests the numbers the real robot will run.
   public static RobotConfig forIdentity(RobotIdentity identity) {
     return switch (identity) {
-      case PRACTICE_BOT -> build(false);
-      case COMP_BOT, SIM -> build(true);
+      case PRACTICE_BOT -> build(R2);
+      case COMP_BOT, SIM -> build(COMP);
     };
   }
 
-  // All guesses until the chassis gets measured (#52). Gear ratios come from the module spec
-  // once we know which modules we have (#81).
-  private static final double HALF_TRACK_METERS = 0.3;
-  private static final double WHEEL_RADIUS_METERS = 0.0508;
-  private static final double DRIVE_GEAR_RATIO = 6.75;
-  private static final double TURN_GEAR_RATIO = 12.8;
+  // Every module sits halfTrackMeters out from the center in x and in y.
+  private record Chassis(
+      double halfTrackMeters,
+      double wheelRadiusMeters,
+      double driveGearRatio,
+      double turnGearRatio,
+      boolean separateEncoder) {}
+
+  // All guesses until R2 gets measured (#52).
+  private static final Chassis R2 = new Chassis(0.3, 0.0508, 6.75, 12.8, false);
+
+  // The comp chassis is a 27 by 27 inch frame on SDS MK5n modules, Kraken X60 drive and Kraken
+  // X44 steer. SDS puts the steering axis 2.625 in from each outside edge of the module, so the
+  // half track is 27 / 2 - 2.625 = 10.875 in. The wheel is 4 in across.
+  // Drive uses the 14 tooth pinion: 54/14 * 25/32 * 30/15, which SDS lists as 6.03. The 12 and
+  // 16 tooth pinions give 7.03 and 5.27. Steering is 287 to 11.
+  // The pinion teeth, the wheels and the spacing still have to be checked on the real chassis.
+  private static final Chassis COMP =
+      new Chassis(
+          Units.inchesToMeters(27.0 / 2.0 - 2.625),
+          Units.inchesToMeters(2.0),
+          (54.0 / 14.0) * (25.0 / 32.0) * (30.0 / 15.0),
+          287.0 / 11.0,
+          true);
 
   // One decade of CAN ids per corner: x0 drive, x1 steer, and x2 the CANcoder on the comp bot.
   private static final int FRONT_LEFT = 10;
@@ -87,27 +104,28 @@ public record RobotConfig(DriveConfig drive, SpeedCaps caps, List<CameraConfig> 
   // An index into CANPort.values(). CAN_S0 to CAN_S4 are its first five values, in order.
   private static final int BUS = 2;
 
-  // The placeholder configs differ only in their encoder ids.
-  private static RobotConfig build(boolean separateEncoder) {
+  private static RobotConfig build(Chassis chassis) {
+    double half = chassis.halfTrackMeters();
+    boolean separateEncoder = chassis.separateEncoder();
     return new RobotConfig(
         new DriveConfig(
             List.of(
-                corner("FrontLeft", FRONT_LEFT, separateEncoder, 1, 1),
-                corner("FrontRight", FRONT_RIGHT, separateEncoder, 1, -1),
-                corner("BackLeft", BACK_LEFT, separateEncoder, -1, 1),
-                corner("BackRight", BACK_RIGHT, separateEncoder, -1, -1)),
+                corner("FrontLeft", FRONT_LEFT, separateEncoder, half, half),
+                corner("FrontRight", FRONT_RIGHT, separateEncoder, half, -half),
+                corner("BackLeft", BACK_LEFT, separateEncoder, -half, half),
+                corner("BackRight", BACK_RIGHT, separateEncoder, -half, -half)),
             BUS,
             GYRO_CAN_ID,
-            WHEEL_RADIUS_METERS,
-            DRIVE_GEAR_RATIO,
-            TURN_GEAR_RATIO),
+            chassis.wheelRadiusMeters(),
+            chassis.driveGearRatio(),
+            chassis.turnGearRatio()),
         new SpeedCaps(4.0, 3.0, 3.0),
         // No cameras on either robot. Each camera gets a CameraConfig here once it's mounted.
         List.of());
   }
 
   private static ModuleConfig corner(
-      String name, int decade, boolean separateEncoder, int xSign, int ySign) {
+      String name, int decade, boolean separateEncoder, double x, double y) {
     return new ModuleConfig(
         name,
         BUS,
@@ -116,6 +134,6 @@ public record RobotConfig(DriveConfig drive, SpeedCaps caps, List<CameraConfig> 
         separateEncoder ? OptionalInt.of(decade + 2) : OptionalInt.empty(),
         Rotation2d.ZERO, // the real offsets aren't captured yet (#49)
         false, // which side runs backwards gets checked on the first drive (#50)
-        new Translation2d(xSign * HALF_TRACK_METERS, ySign * HALF_TRACK_METERS));
+        new Translation2d(x, y));
   }
 }
