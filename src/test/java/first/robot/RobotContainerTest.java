@@ -32,7 +32,7 @@ class RobotContainerTest {
   void startTeleopWithHandsOff() {
     // The fake DS starts HAL, and HAL has to be up before a simulated controller gets made.
     FakeDriverStation.enableTeleop();
-    container = new RobotContainer(config, new IoFactory.DriveIO(new FakeGyroIO(), modules));
+    container = new RobotContainer(config, new IoFactory.DriveIO(true, new FakeGyroIO(), modules));
     pad = new XboxControllerSim(0);
     pad.setLeftX(0);
     pad.setLeftY(0);
@@ -254,6 +254,21 @@ class RobotContainerTest {
     loop(2);
 
     assertEquals(0.0, container.drive().getRotation().getDegrees(), EPSILON);
+  }
+
+  @Test
+  void unpluggedControllerAlerts() {
+    loop(1);
+    assertFalse(RobotContainer.CONTROLLER_ALERT.get());
+
+    // A controller with no axes and no buttons is what the DS reports for an empty slot.
+    pad.setAxesAvailable(0);
+    pad.setButtonsAvailable(0);
+    pad.setPOVsAvailable(0);
+    FakeDriverStation.send();
+    loop(1);
+
+    assertTrue(RobotContainer.CONTROLLER_ALERT.get());
   }
 
   @Test

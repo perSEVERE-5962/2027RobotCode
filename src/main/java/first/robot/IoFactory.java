@@ -11,7 +11,7 @@ import first.robot.subsystems.drive.io.ModuleIO;
 public final class IoFactory {
   private IoFactory() {}
 
-  public record DriveIO(GyroIO gyro, ModuleIO[] modules) {}
+  public record DriveIO(boolean gyroInstalled, GyroIO gyro, ModuleIO[] modules) {}
 
   public static DriveIO drive(Constants.Mode mode, RobotIdentity identity, RobotConfig config) {
     var modules = new ModuleIO[config.drive().modules().size()];
@@ -23,6 +23,8 @@ public final class IoFactory {
     }
     // Sim has no gyro, so its heading comes from the wheels.
     // REAL gets the Pigeon 2 IO once it exists (#23).
-    return new DriveIO(new GyroIO() {}, modules);
+    // Replaying a sim log raises the gyro alert. Replay can't tell the log came from sim until
+    // the robot identity gets read from the log (#77).
+    return new DriveIO(mode != Constants.Mode.SIM, new GyroIO() {}, modules);
   }
 }

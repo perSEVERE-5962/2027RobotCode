@@ -10,12 +10,14 @@ import org.wpilib.command3.Mechanism;
 import org.wpilib.command3.Scheduler;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.math.estimator.SwerveDrivePoseEstimator;
+import org.wpilib.math.filter.Debouncer;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.math.kinematics.SwerveDriveKinematics;
 import org.wpilib.math.kinematics.SwerveModulePosition;
 import org.wpilib.math.kinematics.SwerveModuleVelocity;
+import org.wpilib.util.Alert;
 
 /**
  * The swerve drive. Commands call runVelocity() with robot-relative velocities, and this is the
@@ -32,6 +34,18 @@ public class Drive implements Mechanism {
   // The 80 ms hasn't been checked against real loop times on the robot (#52).
   static final int MAX_LOOPS_WITHOUT_REQUEST = 3;
 
+  static final double ALERT_DEBOUNCE_SECONDS = 0.5;
+
+  // Alert ids have to be unique in the program, and tests build more than one Drive, so these
+  // are shared.
+  static final Alert GYRO_ALERT =
+      new Alert(
+          "drive-gyro-disconnected",
+          "Gyro disconnected. Heading is coming from the wheels.",
+          Alert.Level.MEDIUM);
+  static final Alert MOTOR_ALERT =
+      new Alert("drive-motor-disconnected", "Swerve motor disconnected.", Alert.Level.HIGH);
+
   private final Scheduler scheduler;
   private final GyroIO gyroIO;
   private final GyroIOInputsAutoLogged gyroInputs = new GyroIOInputsAutoLogged();
@@ -40,6 +54,10 @@ public class Drive implements Mechanism {
   private final SwerveDriveKinematics kinematics;
   private final SwerveDrivePoseEstimator poseEstimator;
   private final double maxSpeedMetersPerSec;
+  // False in sim, where there's no gyro to alert about.
+  private final boolean gyroInstalled;
+  private final Debouncer gyroDebouncer = new Debouncer(ALERT_DEBOUNCE_SECONDS);
+  private final Debouncer motorDebouncer = new Debouncer(ALERT_DEBOUNCE_SECONDS);
 
   // The heading we give the pose estimator. It's the gyro yaw plus gyroOffset, or the wheels'
   // guess while the gyro is gone.
@@ -53,7 +71,12 @@ public class Drive implements Mechanism {
   private int loopsSinceRequest;
   private boolean requestTimedOut;
 
-  public Drive(RobotConfig config, GyroIO gyroIO, ModuleIO[] moduleIOs, Scheduler scheduler) {
+  public Drive(
+      RobotConfig config,
+      boolean gyroInstalled,
+      GyroIO gyroIO,
+      ModuleIO[] moduleIOs,
+      Scheduler scheduler) {
     var moduleConfigs = config.drive().modules();
     if (moduleIOs.length != moduleConfigs.size()) {
       throw new IllegalArgumentException(
@@ -61,6 +84,7 @@ public class Drive implements Mechanism {
     }
     this.scheduler = scheduler;
     this.gyroIO = gyroIO;
+    this.gyroInstalled = gyroInstalled;
     maxSpeedMetersPerSec = config.caps().maxSpeedMetersPerSec();
     kinematics = config.drive().kinematics();
 
@@ -105,6 +129,7 @@ public class Drive implements Mechanism {
     }
 
     updateOdometry();
+    updateAlerts();
     var measured = getModuleVelocities();
     Logger.recordOutput("Drive/Measured", measured);
     Logger.recordOutput("Drive/MeasuredVelocities", kinematics.toChassisVelocities(measured));
@@ -159,6 +184,24 @@ public class Drive implements Mechanism {
       lastPositions = positions;
       poseEstimator.updateWithTime(timestamps[sample], heading, positions);
     }
+  }
+
+  private void updateAlerts() {
+    GYRO_ALERT.set(gyroInstalled && gyroDebouncer.calculate(!gyroInputs.connected));
+
+    String missing = "";
+    for (var module : modules) {
+      if (!module.driveConnected()) {
+        missing += " " + module.name() + " drive";
+      }
+      if (!module.turnConnected()) {
+        missing += " " + module.name() + " turn";
+      }
+    }
+    if (!missing.isEmpty()) {
+      MOTOR_ALERT.setText("Swerve motor disconnected:" + missing);
+    }
+    MOTOR_ALERT.set(motorDebouncer.calculate(!missing.isEmpty()));
   }
 
   /** Drives at robot-relative velocities. Wheel speeds get scaled down to the configured max. */

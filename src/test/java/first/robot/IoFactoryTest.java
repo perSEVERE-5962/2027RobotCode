@@ -27,6 +27,7 @@ class IoFactoryTest {
   void simHasNoGyro() {
     var io = IoFactory.drive(Constants.Mode.SIM, RobotIdentity.SIM, simConfig());
 
+    assertFalse(io.gyroInstalled());
     var inputs = new GyroIOInputsAutoLogged();
     io.gyro().updateInputs(inputs);
 
@@ -37,6 +38,7 @@ class IoFactoryTest {
   void replayLeavesTheLoggedInputsAlone() {
     var io = IoFactory.drive(Constants.Mode.REPLAY, RobotIdentity.SIM, simConfig());
 
+    assertTrue(io.gyroInstalled(), "replay should alert like the robot it's replaying did");
     for (var module : io.modules()) {
       var inputs = new ModuleIOInputsAutoLogged();
       inputs.driveConnected = true;

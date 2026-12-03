@@ -9,6 +9,8 @@ public class FakeModuleIO implements ModuleIO {
   public Rotation2d angle = Rotation2d.ZERO;
   public double positionRad;
   public double velocityRadPerSec;
+  public boolean driveConnected = true;
+  public boolean turnConnected = true;
   public boolean driveNeutral;
   public boolean turnNeutral;
   // False means no odometry sample this loop, like a controller that hasn't answered yet.
@@ -20,10 +22,10 @@ public class FakeModuleIO implements ModuleIO {
     positionRad += velocityRadPerSec * LOOP_SECONDS;
     timestamp += LOOP_SECONDS;
 
-    inputs.driveConnected = true;
+    inputs.driveConnected = driveConnected;
     inputs.drivePositionRad = positionRad;
     inputs.driveVelocityRadPerSec = velocityRadPerSec;
-    inputs.turnConnected = true;
+    inputs.turnConnected = turnConnected;
     inputs.turnPosition = angle;
     inputs.odometryTimestamps = hasSample ? new double[] {timestamp} : new double[0];
     inputs.odometryDrivePositionsRad = hasSample ? new double[] {positionRad} : new double[0];

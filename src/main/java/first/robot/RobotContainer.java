@@ -8,10 +8,17 @@ import org.wpilib.command3.Scheduler;
 import org.wpilib.command3.button.CommandXboxController;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.hardware.hal.RobotMode;
+import org.wpilib.util.Alert;
 
 /** Owns the robot's scheduler, its mechanisms and the driver's controls. */
 public class RobotContainer {
   private static final int DRIVER_PORT = 0;
+
+  static final Alert CONTROLLER_ALERT =
+      new Alert(
+          "driver-controller-disconnected",
+          "Driver controller disconnected (port " + DRIVER_PORT + ").",
+          Alert.Level.HIGH);
 
   // Nothing in this repo runs Scheduler.getDefault(), so anything bound to it never fires.
   // Triggers, controllers and mechanisms all use the default unless they're handed this one, and
@@ -41,7 +48,8 @@ public class RobotContainer {
 
   // Tests use this one to hand in their own IO.
   RobotContainer(RobotConfig config, IoFactory.DriveIO driveIO) {
-    drive = new Drive(config, driveIO.gyro(), driveIO.modules(), scheduler);
+    drive =
+        new Drive(config, driveIO.gyroInstalled(), driveIO.gyro(), driveIO.modules(), scheduler);
 
     // An Xbox stick reads negative when pushed forward or left.
     teleopDrive =
@@ -60,6 +68,7 @@ public class RobotContainer {
     // Read the sensors first so commands see this loop's values.
     drive.periodic();
     refreshBindings();
+    CONTROLLER_ALERT.set(!driver.getHID().isConnected());
 
     // v3 removes a failed command and rethrows its RuntimeException. Catch it so robotPeriodic()
     // can finish. An Error isn't caught and still escapes.
