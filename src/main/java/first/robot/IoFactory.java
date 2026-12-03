@@ -3,6 +3,7 @@ package first.robot;
 import first.robot.config.RobotConfig;
 import first.robot.subsystems.drive.io.GyroIO;
 import first.robot.subsystems.drive.io.ModuleIO;
+import first.robot.subsystems.drive.io.ModuleIOSpark;
 
 /**
  * Picks the IO classes for the mode and robot we're on. Nothing else should check either one. In
@@ -14,12 +15,16 @@ public final class IoFactory {
   public record DriveIO(boolean gyroInstalled, GyroIO gyro, ModuleIO[] modules) {}
 
   public static DriveIO drive(Constants.Mode mode, RobotIdentity identity, RobotConfig config) {
-    var modules = new ModuleIO[config.drive().modules().size()];
+    var moduleConfigs = config.drive().modules();
+    var modules = new ModuleIO[moduleConfigs.size()];
     for (int i = 0; i < modules.length; i++) {
-      // Every mode gets a module that does nothing until the real ones are merged. That's
-      // ModuleIOSim for sim (#22), ModuleIOSpark for R2 (#29) and ModuleIOTalonFX for the comp
-      // bot (#21). Replay keeps this one.
-      modules[i] = new ModuleIO() {};
+      if (mode == Constants.Mode.REAL && identity == RobotIdentity.PRACTICE_BOT) {
+        modules[i] = new ModuleIOSpark(moduleConfigs.get(i), config.drive().driveGearRatio());
+      } else {
+        // The rest get a module that does nothing until theirs is merged. That's ModuleIOSim for
+        // sim (#22) and ModuleIOTalonFX for the comp bot (#21). Replay keeps this one.
+        modules[i] = new ModuleIO() {};
+      }
     }
     // Sim has no gyro, so its heading comes from the wheels.
     // REAL gets the Pigeon 2 IO once it exists (#23).
