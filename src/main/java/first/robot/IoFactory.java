@@ -5,6 +5,7 @@ import first.robot.subsystems.drive.io.GyroIO;
 import first.robot.subsystems.drive.io.ModuleIO;
 import first.robot.subsystems.drive.io.ModuleIOSpark;
 import first.robot.subsystems.drive.io.ModuleIOSparkSim;
+import first.robot.subsystems.vision.io.VisionIO;
 
 /**
  * Picks the IO classes for the mode and robot we're on. Nothing else should check either one. In
@@ -14,6 +15,11 @@ public final class IoFactory {
   private IoFactory() {}
 
   public record DriveIO(boolean gyroInstalled, GyroIO gyro, ModuleIO[] modules) {}
+
+  // No cameras yet. Each one gets an entry here once it's in the config (#58).
+  public static VisionIO[] vision(Constants.Mode mode, RobotConfig config) {
+    return new VisionIO[0];
+  }
 
   public static DriveIO drive(Constants.Mode mode, RobotIdentity identity, RobotConfig config) {
     var drive = config.drive();
