@@ -50,11 +50,7 @@ public class RobotContainer {
   private int schedulerFaults;
   private String lastSchedulerFault = "";
 
-  public RobotContainer(Constants.Mode mode, RobotIdentity identity) {
-    this(mode, identity, RobotConfig.forIdentity(identity));
-  }
-
-  private RobotContainer(Constants.Mode mode, RobotIdentity identity, RobotConfig config) {
+  public RobotContainer(Constants.Mode mode, RobotIdentity identity, RobotConfig config) {
     this(config, IoFactory.drive(mode, identity, config), IoFactory.vision(mode, config));
   }
 

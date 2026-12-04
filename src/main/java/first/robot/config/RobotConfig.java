@@ -1,5 +1,6 @@
 package first.robot.config;
 
+import first.robot.Controller;
 import first.robot.RobotIdentity;
 import java.util.List;
 import java.util.OptionalInt;
@@ -61,9 +62,14 @@ public record RobotConfig(DriveConfig drive, SpeedCaps caps, List<CameraConfig> 
 
   // Sim uses the comp config so it tests the numbers the real robot will run.
   public static RobotConfig forIdentity(RobotIdentity identity) {
+    return forIdentity(identity, Controller.SYSTEMCORE);
+  }
+
+  public static RobotConfig forIdentity(RobotIdentity identity, Controller controller) {
+    int bus = controller == Controller.PI_5 ? PI_BUS : BUS;
     return switch (identity) {
-      case PRACTICE_BOT -> build(R2);
-      case COMP_BOT, SIM -> build(COMP);
+      case PRACTICE_BOT -> build(R2, bus);
+      case COMP_BOT, SIM -> build(COMP, bus);
     };
   }
 
@@ -117,18 +123,20 @@ public record RobotConfig(DriveConfig drive, SpeedCaps caps, List<CameraConfig> 
   private static final int GYRO_CAN_ID = 50;
   // An index into CANPort.values(). CAN_S0 to CAN_S4 are its first five values, in order.
   private static final int BUS = 2;
+  // A Pi 5 only has can_s0 and can_s1. The drive goes on can_s0, the CAN HAT's first channel.
+  private static final int PI_BUS = 0;
 
-  private static RobotConfig build(Chassis chassis) {
+  private static RobotConfig build(Chassis chassis, int bus) {
     double half = chassis.halfTrackMeters();
     var offsets = chassis.offsets();
     return new RobotConfig(
         new DriveConfig(
             List.of(
-                corner("FrontLeft", FRONT_LEFT, offsets.get(0), chassis, half, half),
-                corner("FrontRight", FRONT_RIGHT, offsets.get(1), chassis, half, -half),
-                corner("BackLeft", BACK_LEFT, offsets.get(2), chassis, -half, half),
-                corner("BackRight", BACK_RIGHT, offsets.get(3), chassis, -half, -half)),
-            BUS,
+                corner("FrontLeft", FRONT_LEFT, offsets.get(0), chassis, bus, half, half),
+                corner("FrontRight", FRONT_RIGHT, offsets.get(1), chassis, bus, half, -half),
+                corner("BackLeft", BACK_LEFT, offsets.get(2), chassis, bus, -half, half),
+                corner("BackRight", BACK_RIGHT, offsets.get(3), chassis, bus, -half, -half)),
+            bus,
             GYRO_CAN_ID,
             chassis.wheelRadiusMeters(),
             chassis.driveGearRatio(),
@@ -139,10 +147,10 @@ public record RobotConfig(DriveConfig drive, SpeedCaps caps, List<CameraConfig> 
   }
 
   private static ModuleConfig corner(
-      String name, int decade, Rotation2d offset, Chassis chassis, double x, double y) {
+      String name, int decade, Rotation2d offset, Chassis chassis, int bus, double x, double y) {
     return new ModuleConfig(
         name,
-        BUS,
+        bus,
         decade,
         decade + 1,
         chassis.separateEncoder() ? OptionalInt.of(decade + 2) : OptionalInt.empty(),
