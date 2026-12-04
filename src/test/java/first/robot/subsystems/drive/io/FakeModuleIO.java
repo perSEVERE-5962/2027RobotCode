@@ -17,6 +17,7 @@ public class FakeModuleIO implements ModuleIO {
   public double voltsPerRadPerSec = 1.0;
   public boolean driveNeutral;
   public boolean turnNeutral;
+  public double turnVolts;
   // False means no odometry sample this loop, like a controller that hasn't answered yet.
   public boolean hasSample = true;
   private double timestamp;
@@ -53,6 +54,7 @@ public class FakeModuleIO implements ModuleIO {
 
   @Override
   public void setTurnOpenLoop(double volts) {
+    turnVolts = volts;
     turnNeutral = volts == 0.0;
   }
 

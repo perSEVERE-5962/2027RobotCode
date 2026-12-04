@@ -56,6 +56,11 @@ class Module {
     io.setTurnPosition(Rotation2d.ZERO);
   }
 
+  void runSteerCheck(double volts) {
+    io.setDriveOpenLoop(0.0);
+    io.setTurnOpenLoop(volts);
+  }
+
   double getDriveVelocityRadPerSec() {
     return inputs.driveVelocityRadPerSec;
   }
