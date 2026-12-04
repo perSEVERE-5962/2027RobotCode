@@ -29,7 +29,8 @@ public class FakeModuleIO implements ModuleIO {
 
     inputs.driveConnected = driveConnected;
     inputs.drivePositionRad = positionRad;
-    inputs.driveVelocityRadPerSec = velocityRadPerSec;
+    // Like ModuleIOTalonFX, a drive that's out reads 0.
+    inputs.driveVelocityRadPerSec = driveConnected ? velocityRadPerSec : 0.0;
     inputs.turnConnected = turnConnected;
     inputs.turnPosition = angle;
     inputs.turnAbsoluteRad = absoluteRad;
