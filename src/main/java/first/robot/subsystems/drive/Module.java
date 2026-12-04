@@ -51,6 +51,15 @@ class Module {
     return setpoint;
   }
 
+  void runCharacterization(double volts) {
+    io.setDriveOpenLoop(volts);
+    io.setTurnPosition(Rotation2d.ZERO);
+  }
+
+  double getDriveVelocityRadPerSec() {
+    return inputs.driveVelocityRadPerSec;
+  }
+
   void stop() {
     io.setDriveOpenLoop(0.0);
     io.setTurnOpenLoop(0.0);

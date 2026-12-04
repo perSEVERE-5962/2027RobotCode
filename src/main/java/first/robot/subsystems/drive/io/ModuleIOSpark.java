@@ -29,6 +29,8 @@ public class ModuleIOSpark implements ModuleIO {
   private static final int DRIVE_CURRENT_LIMIT_AMPS = 40;
   private static final int TURN_CURRENT_LIMIT_AMPS = 20;
   // Volts per motor RPM. WPILib's DCMotor.getNEO puts a NEO's free speed at 5676 RPM on 12 volts.
+  // FeedforwardCharacterization prints kV per wheel rad/s. Times 2 pi, divided by 60 and by the
+  // drive gear ratio, it goes here.
   private static final double DRIVE_KV = 12.0 / 5676.0;
   // Output (-1 to 1) per RPM of error.
   private static final double DRIVE_P = 0.0002;
@@ -103,8 +105,10 @@ public class ModuleIOSpark implements ModuleIO {
   public void updateInputs(ModuleIOInputs inputs) {
     var busVoltage = driveSpark.getBusVoltage();
     var driveRotations = driveEncoder.getPosition();
+    var driveVelocity = driveEncoder.getVelocity();
     // A SPARK that missed its config counts as disconnected. Its current limit could be anything.
-    inputs.driveConnected = configured && busVoltage.isValid();
+    // So does one whose speed stopped coming in, since a missing speed reads 0.
+    inputs.driveConnected = configured && busVoltage.isValid() && driveVelocity.isValid();
     if (driveRotations.isValid()) {
       if (Double.isNaN(firstDriveRotations)) {
         firstDriveRotations = driveRotations.get();
@@ -112,8 +116,7 @@ public class ModuleIOSpark implements ModuleIO {
       inputs.drivePositionRad =
           (driveRotations.get() - firstDriveRotations) * Math.TAU / driveGearRatio;
     }
-    inputs.driveVelocityRadPerSec =
-        driveEncoder.getVelocity().get(0.0) * Math.TAU / 60.0 / driveGearRatio;
+    inputs.driveVelocityRadPerSec = driveVelocity.get(0.0) * Math.TAU / 60.0 / driveGearRatio;
     inputs.driveAppliedVolts = driveSpark.getAppliedOutput().get(0.0) * busVoltage.get(0.0);
     inputs.driveCurrentAmps = driveSpark.getOutputCurrent().get(0.0);
 
