@@ -1,5 +1,6 @@
 package first.robot;
 
+import first.robot.config.RobotConfig;
 import org.littletonrobotics.junction.LogFileUtil;
 import org.littletonrobotics.junction.LoggedRobot;
 import org.littletonrobotics.junction.Logger;
@@ -8,8 +9,11 @@ import org.littletonrobotics.junction.wpilog.WPILOGReader;
 import org.littletonrobotics.junction.wpilog.WPILOGWriter;
 
 public class Robot extends LoggedRobot {
+  private final RobotContainer container;
+  // Null unless this is a Pi 5. A real SystemCore sends its own heartbeat.
+  private final PiHeartbeat heartbeat;
+
   public Robot() {
-    // Record metadata
     Logger.recordMetadata("ProjectName", BuildConstants.MAVEN_NAME);
     Logger.recordMetadata("BuildDate", BuildConstants.BUILD_DATE);
     Logger.recordMetadata("GitSHA", BuildConstants.GIT_SHA);
@@ -24,9 +28,11 @@ public class Robot extends LoggedRobot {
         });
 
     // Resolve before Logger.start so the identity lands in the log metadata
-    Logger.recordMetadata("RobotIdentity", RobotIdentity.resolve(Constants.currentMode).toString());
+    RobotIdentity identity = RobotIdentity.resolve(Constants.currentMode);
+    Logger.recordMetadata("RobotIdentity", identity.toString());
+    Controller controller = Controller.detect(Constants.currentMode);
+    Logger.recordMetadata("Controller", controller.toString());
 
-    // Set up data receivers & replay source
     switch (Constants.currentMode) {
       case REAL:
         // Use SystemCore's home folder. The default /U/logs path is for roboRIO USB drives.
@@ -41,7 +47,6 @@ public class Robot extends LoggedRobot {
         break;
 
       case REPLAY:
-        // Replaying a log, set up replay source
         setUseTiming(false); // Run as fast as possible
         String logPath = LogFileUtil.findReplayLog();
         Logger.setReplaySource(new WPILOGReader(logPath));
@@ -49,35 +54,42 @@ public class Robot extends LoggedRobot {
         break;
     }
 
-    // Start AdvantageKit logger
     Logger.start();
+
+    var config = RobotConfig.forIdentity(identity, controller);
+    container = new RobotContainer(Constants.currentMode, identity, config);
+    // The drive is the only thing with motors so far, so its bus is the only one that needs this.
+    heartbeat =
+        controller == Controller.PI_5
+            ? PiHeartbeat.onBus(config.drive().modules().get(0).busId())
+            : null;
   }
 
-  /** This function is called periodically during all modes. */
   @Override
-  public void robotPeriodic() {}
+  public void robotPeriodic() {
+    if (heartbeat != null) {
+      heartbeat.send();
+    }
+    container.periodic();
+    Logger.recordOutput("Scheduler/Faults", container.schedulerFaults());
+    Logger.recordOutput("Scheduler/LastFault", container.lastSchedulerFault());
+  }
 
-  /** This function is run once each time the robot enters autonomous mode. */
   @Override
   public void autonomousInit() {}
 
-  /** This function is called periodically during autonomous. */
   @Override
   public void autonomousPeriodic() {}
 
-  /** This function is called once each time the robot enters teleoperated mode. */
   @Override
   public void teleopInit() {}
 
-  /** This function is called periodically during teleoperated mode. */
   @Override
   public void teleopPeriodic() {}
 
-  /** This function is called once each time the robot enters utility mode. */
   @Override
   public void utilityInit() {}
 
-  /** This function is called periodically during utility mode. */
   @Override
   public void utilityPeriodic() {}
 }

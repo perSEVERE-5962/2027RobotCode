@@ -8,11 +8,6 @@ import org.junit.jupiter.api.Test;
 import org.littletonrobotics.junction.LogTable;
 import org.wpilib.math.geometry.Rotation2d;
 
-/**
- * Round-trips the inputs through a LogTable and checks every field survives. Compiling against
- * ModuleIOInputsAutoLogged is what proves the annotation processor ran; the round trip proves
- * replay reads back exactly what logging wrote.
- */
 class ModuleIOInputsTest {
   @Test
   void inputsSurviveALogRoundTrip() {
