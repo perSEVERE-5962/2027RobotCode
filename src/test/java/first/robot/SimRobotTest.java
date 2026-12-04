@@ -8,6 +8,7 @@ import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.wpilib.hardware.hal.HAL;
+import org.wpilib.simulation.DriverStationSim;
 import org.wpilib.simulation.XboxControllerSim;
 
 /**
@@ -23,6 +24,9 @@ class SimRobotTest {
   @BeforeAll
   static void startHal() {
     assertTrue(HAL.initialize());
+    // Tests that ran before this one in the same JVM can leave buttons held on the sim
+    // controller, and a held X locks the wheels.
+    DriverStationSim.resetData();
   }
 
   private void runUntil(BooleanSupplier condition) throws InterruptedException {
