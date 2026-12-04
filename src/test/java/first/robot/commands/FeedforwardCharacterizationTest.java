@@ -12,6 +12,7 @@ import first.robot.subsystems.drive.io.FakeGyroIO;
 import first.robot.subsystems.drive.io.FakeModuleIO;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
+import java.util.function.IntConsumer;
 import org.junit.jupiter.api.Test;
 import org.wpilib.command3.Scheduler;
 import org.wpilib.math.geometry.Rotation2d;
@@ -67,10 +68,9 @@ class FeedforwardCharacterizationTest {
     assertTrue(FeedforwardCharacterization.report(fit).contains("never changed"));
   }
 
-  @Test
-  void rampOnTheDriveRecoversItsFeedforward() {
+  /** Runs the ramp up to 2 volts on fake wheels, then lets go. Returns what it printed. */
+  private static String runTheRamp(FakeModuleIO[] modules, IntConsumer everyLoop) {
     FakeDriverStation.enableTeleop();
-    var modules = FakeModuleIO.four();
     for (var module : modules) {
       module.staticVolts = KS;
       module.voltsPerRadPerSec = KV;
@@ -85,6 +85,7 @@ class FeedforwardCharacterizationTest {
 
     // 20 seconds of ramp gets to 2 volts.
     for (int i = 0; i < FeedforwardCharacterization.STRAIGHTEN_LOOPS + 1000; i++) {
+      everyLoop.accept(i);
       drive.periodic();
       scheduler.run();
     }
@@ -97,10 +98,30 @@ class FeedforwardCharacterizationTest {
     } finally {
       System.setOut(realConsole);
     }
+    return console.toString();
+  }
 
-    assertTrue(
-        console.toString().contains("kS = 0.2000 volts, kV = 0.1200 volts"), console.toString());
+  @Test
+  void rampOnTheDriveRecoversItsFeedforward() {
+    var modules = FakeModuleIO.four();
+    String report = runTheRamp(modules, loop -> {});
+
+    assertTrue(report.contains("kS = 0.2000 volts, kV = 0.1200 volts"), report);
     assertEquals(0.0, modules[0].angle.getDegrees(), 1e-9, "wheels should have been straightened");
     assertTrue(modules[0].driveNeutral, "letting go should stop the drive right away");
+  }
+
+  // A drive motor that's out reads 0. Averaged in, the wheels would look slower and kV would come
+  // out too big.
+  @Test
+  void aDriveMotorThatDropsOutIsLeftOutOfTheFit() {
+    var modules = FakeModuleIO.four();
+    int rampStart = FeedforwardCharacterization.STRAIGHTEN_LOOPS;
+    String report =
+        runTheRamp(
+            modules,
+            loop -> modules[3].driveConnected = loop < rampStart + 300 || loop >= rampStart + 600);
+
+    assertTrue(report.contains("kS = 0.2000 volts, kV = 0.1200 volts"), report);
   }
 }

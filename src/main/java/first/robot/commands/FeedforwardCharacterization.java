@@ -79,6 +79,7 @@ public final class FeedforwardCharacterization {
                 coroutine.yield();
                 // The velocity read after the yield is the one this voltage produced.
                 double velocity = drive.getCharacterizationVelocity();
+                // NaN, from a drive motor that's out, fails this too, so that sample is dropped.
                 if (velocity > MOVING_RAD_PER_SEC) {
                   fit.add(velocity, volts);
                 }

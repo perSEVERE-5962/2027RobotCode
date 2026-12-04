@@ -268,6 +268,11 @@ public class Drive implements Mechanism {
   public double getCharacterizationVelocity() {
     double total = 0.0;
     for (var module : modules) {
+      // A drive motor that's out reads 0 and would pull the average down. NaN tells the ramp to
+      // skip this sample.
+      if (!module.driveConnected()) {
+        return Double.NaN;
+      }
       total += module.getDriveVelocityRadPerSec();
     }
     return total / modules.length;
