@@ -4,8 +4,8 @@ import first.robot.config.RobotConfig;
 import first.robot.subsystems.drive.io.GyroIO;
 import first.robot.subsystems.drive.io.ModuleIO;
 import first.robot.subsystems.drive.io.ModuleIOSpark;
-import first.robot.subsystems.drive.io.ModuleIOSparkSim;
 import first.robot.subsystems.drive.io.ModuleIOTalonFX;
+import first.robot.subsystems.drive.io.ModuleIOTalonFXSim;
 import first.robot.subsystems.vision.Vision;
 import first.robot.subsystems.vision.io.VisionIO;
 import first.robot.subsystems.vision.io.VisionIOPhotonVision;
@@ -53,8 +53,10 @@ public final class IoFactory {
                 identity == RobotIdentity.PRACTICE_BOT
                     ? new ModuleIOSpark(module, drive.driveGearRatio())
                     : new ModuleIOTalonFX(module, drive.driveGearRatio());
-            // Sim runs R2's SPARK code on simulated motors. A plain ModuleIOSim is #22.
-            case SIM -> new ModuleIOSparkSim(module, drive.driveGearRatio(), drive.turnGearRatio());
+            // Sim runs the real Talon code on CTRE's simulated devices, like ModuleIOSparkSim does
+            // for the SPARKs in the tests. A plain ModuleIOSim is #22.
+            case SIM ->
+                new ModuleIOTalonFXSim(module, drive.driveGearRatio(), drive.turnGearRatio());
             case REPLAY -> new ModuleIO() {};
           };
     }

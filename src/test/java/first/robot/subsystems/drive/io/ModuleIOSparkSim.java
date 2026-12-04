@@ -9,9 +9,10 @@ import org.wpilib.math.system.Models;
 import org.wpilib.simulation.DCMotorSim;
 
 /**
- * ModuleIOSpark with simulated motors behind it. Sim runs the same REVLib calls R2 does, so a wrong
- * unit conversion or a config REVLib won't take shows up on a laptop. It can't check which way the
- * turn encoder counts, because the simulated encoder is set straight from the motor model.
+ * ModuleIOSpark with simulated motors behind it, for tests. It makes the same REVLib calls R2 does,
+ * so a wrong unit conversion or a config REVLib won't take shows up on a laptop. It can't check
+ * which way the turn encoder counts, because the simulated encoder is set straight from the motor
+ * model.
  */
 public class ModuleIOSparkSim extends ModuleIOSpark {
   private static final double BATTERY_VOLTS = 12.0;
