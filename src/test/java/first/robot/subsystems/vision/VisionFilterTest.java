@@ -50,11 +50,8 @@ class VisionFilterTest {
 
   @Test
   void zeroDistanceIsRejected() {
-    var noDistance = new PoseObservation(1.0, new Pose3d(3, 4, 0, Rotation3d.ZERO), 0.0, 2, 0.0);
-    var negative = new PoseObservation(1.0, new Pose3d(3, 4, 0, Rotation3d.ZERO), 0.0, 2, -1.0);
-
-    assertEquals(Verdict.NO_DISTANCE, check(noDistance));
-    assertEquals(Verdict.NO_DISTANCE, check(negative));
+    assertEquals(Verdict.NO_DISTANCE, check(seen(2, 0.0)));
+    assertEquals(Verdict.NO_DISTANCE, check(seen(2, -1.0)));
   }
 
   @Test
@@ -71,6 +68,33 @@ class VisionFilterTest {
     assertEquals(Verdict.OFF_THE_FIELD, check(at(3, FIELD_WIDTH + 0.1, 0, 0.0, 2)));
   }
 
+  private static PoseObservation seen(int tags, double distanceMeters) {
+    return new PoseObservation(
+        1.0, new Pose3d(3, 4, 0, Rotation3d.ZERO), 0.0, tags, distanceMeters);
+  }
+
+  @Test
+  void oneTagIsNotTrustedForHeading() {
+    assertEquals(Double.POSITIVE_INFINITY, VisionFilter.stdDevs(seen(1, 1.0)).get(2, 0));
+  }
+
+  @Test
+  void fartherTagsAreTrustedLess() {
+    // Three times as far is nine times the standard deviation.
+    var stdDevs = VisionFilter.stdDevs(seen(1, 3.0));
+
+    assertEquals(9 * VisionFilter.XY_STD_DEV, stdDevs.get(0, 0), 1e-12);
+    assertEquals(9 * VisionFilter.XY_STD_DEV, stdDevs.get(1, 0), 1e-12);
+  }
+
+  @Test
+  void moreTagsAreTrustedMore() {
+    var stdDevs = VisionFilter.stdDevs(seen(2, 2.0));
+
+    assertEquals(2 * VisionFilter.XY_STD_DEV, stdDevs.get(0, 0), 1e-12);
+    assertEquals(2 * VisionFilter.HEADING_STD_DEV, stdDevs.get(2, 0), 1e-12);
+  }
+
   @Test
   void notANumberIsRejected() {
     assertEquals(Verdict.NOT_A_NUMBER, check(at(Double.NaN, 4, 0, 0.0, 2)));
@@ -79,8 +103,6 @@ class VisionFilterTest {
     assertEquals(
         Verdict.NOT_A_NUMBER,
         check(new PoseObservation(Double.NaN, new Pose3d(3, 4, 0, Rotation3d.ZERO), 0.0, 2, 2.0)));
-    assertEquals(
-        Verdict.NOT_A_NUMBER,
-        check(new PoseObservation(1.0, new Pose3d(3, 4, 0, Rotation3d.ZERO), 0.0, 2, Double.NaN)));
+    assertEquals(Verdict.NOT_A_NUMBER, check(seen(2, Double.NaN)));
   }
 }
