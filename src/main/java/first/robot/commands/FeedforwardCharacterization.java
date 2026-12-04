@@ -1,6 +1,7 @@
 package first.robot.commands;
 
 import first.robot.subsystems.drive.Drive;
+import java.util.Locale;
 import org.littletonrobotics.junction.LoggedRobot;
 import org.wpilib.command3.Command;
 
@@ -97,7 +98,10 @@ public final class FeedforwardCharacterization {
       return "Drive feedforward: the wheel speed never changed, so there's nothing to fit.";
     }
     return String.format(
+        Locale.ROOT,
         "Drive feedforward from %d samples: kS = %.4f volts, kV = %.4f volts per wheel rad/s",
-        fit.samples(), fit.kS(), fit.kV());
+        fit.samples(),
+        fit.kS(),
+        fit.kV());
   }
 }
