@@ -5,6 +5,7 @@ import first.robot.subsystems.drive.io.GyroIO;
 import first.robot.subsystems.drive.io.ModuleIO;
 import first.robot.subsystems.drive.io.ModuleIOSpark;
 import first.robot.subsystems.drive.io.ModuleIOSparkSim;
+import first.robot.subsystems.drive.io.ModuleIOTalonFX;
 import first.robot.subsystems.vision.Vision;
 import first.robot.subsystems.vision.io.VisionIO;
 import first.robot.subsystems.vision.io.VisionIOPhotonVision;
@@ -46,15 +47,16 @@ public final class IoFactory {
     var modules = new ModuleIO[drive.modules().size()];
     for (int i = 0; i < modules.length; i++) {
       var module = drive.modules().get(i);
-      if (mode == Constants.Mode.REAL && identity == RobotIdentity.PRACTICE_BOT) {
-        modules[i] = new ModuleIOSpark(module, drive.driveGearRatio());
-      } else if (mode == Constants.Mode.SIM) {
-        // Sim runs R2's SPARK code on simulated motors. A plain ModuleIOSim is #22.
-        modules[i] = new ModuleIOSparkSim(module, drive.driveGearRatio(), drive.turnGearRatio());
-      } else {
-        // Replay, and the comp bot until ModuleIOTalonFX exists (#21).
-        modules[i] = new ModuleIO() {};
-      }
+      modules[i] =
+          switch (mode) {
+            case REAL ->
+                identity == RobotIdentity.PRACTICE_BOT
+                    ? new ModuleIOSpark(module, drive.driveGearRatio())
+                    : new ModuleIOTalonFX(module, drive.driveGearRatio());
+            // Sim runs R2's SPARK code on simulated motors. A plain ModuleIOSim is #22.
+            case SIM -> new ModuleIOSparkSim(module, drive.driveGearRatio(), drive.turnGearRatio());
+            case REPLAY -> new ModuleIO() {};
+          };
     }
     // Sim has no gyro, so its heading comes from the wheels.
     // REAL gets the Pigeon 2 IO once it exists (#23).
