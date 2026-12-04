@@ -4,6 +4,7 @@ import first.robot.config.RobotConfig;
 import first.robot.subsystems.drive.io.GyroIO;
 import first.robot.subsystems.drive.io.ModuleIO;
 import first.robot.subsystems.drive.io.ModuleIOSpark;
+import first.robot.subsystems.drive.io.ModuleIOSparkSim;
 
 /**
  * Picks the IO classes for the mode and robot we're on. Nothing else should check either one. In
@@ -15,14 +16,17 @@ public final class IoFactory {
   public record DriveIO(boolean gyroInstalled, GyroIO gyro, ModuleIO[] modules) {}
 
   public static DriveIO drive(Constants.Mode mode, RobotIdentity identity, RobotConfig config) {
-    var moduleConfigs = config.drive().modules();
-    var modules = new ModuleIO[moduleConfigs.size()];
+    var drive = config.drive();
+    var modules = new ModuleIO[drive.modules().size()];
     for (int i = 0; i < modules.length; i++) {
+      var module = drive.modules().get(i);
       if (mode == Constants.Mode.REAL && identity == RobotIdentity.PRACTICE_BOT) {
-        modules[i] = new ModuleIOSpark(moduleConfigs.get(i), config.drive().driveGearRatio());
+        modules[i] = new ModuleIOSpark(module, drive.driveGearRatio());
+      } else if (mode == Constants.Mode.SIM) {
+        // Sim runs R2's SPARK code on simulated motors. A plain ModuleIOSim is #22.
+        modules[i] = new ModuleIOSparkSim(module, drive.driveGearRatio(), drive.turnGearRatio());
       } else {
-        // The rest get a module that does nothing until theirs is merged. That's ModuleIOSim for
-        // sim (#22) and ModuleIOTalonFX for the comp bot (#21). Replay keeps this one.
+        // Replay, and the comp bot until ModuleIOTalonFX exists (#21).
         modules[i] = new ModuleIO() {};
       }
     }
