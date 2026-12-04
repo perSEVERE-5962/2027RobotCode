@@ -35,6 +35,11 @@ public final class FakeDriverStation {
     send();
   }
 
+  /** Not enabled, so the wheels can be turned by hand. */
+  public static void selectUtility() {
+    set(RobotMode.UTILITY, false);
+  }
+
   /** Disables without changing the selected mode, like hitting Disable on the real DS. */
   public static void disable() {
     DriverStationSim.setEnabled(false);

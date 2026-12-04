@@ -4,6 +4,7 @@ import first.robot.config.RobotConfig;
 import first.robot.subsystems.drive.io.GyroIO;
 import first.robot.subsystems.drive.io.GyroIOInputsAutoLogged;
 import first.robot.subsystems.drive.io.ModuleIO;
+import java.util.Locale;
 import org.littletonrobotics.junction.LoggedRobot;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.command3.Mechanism;
@@ -268,6 +269,22 @@ public class Drive implements Mechanism {
   public void setPose(Pose2d pose) {
     var positions = lastPositions != null ? lastPositions : getModulePositions();
     poseEstimator.resetPosition(heading, positions, pose);
+  }
+
+  /** One line per module with the offset to put in config, for when the wheels are squared up. */
+  public String wheelOffsetReport() {
+    var report = new StringBuilder("Wheel offsets, with every wheel pointing straight ahead:\n");
+    for (var module : modules) {
+      // A comma for the decimal point would paste in as new Rotation2d(x, y), a different angle.
+      report.append(
+          String.format(
+              Locale.ROOT,
+              "  %s: new Rotation2d(%.4f)  (reads %.1f degrees with the offset it has now)%n",
+              module.name(),
+              module.getAbsoluteAngleRad(),
+              module.getAngle().getDegrees()));
+    }
+    return report.toString();
   }
 
   /** Measured robot-relative velocities. */

@@ -288,6 +288,22 @@ class DriveTest {
   }
 
   @Test
+  void wheelOffsetReportUsesTheRawEncoderAngle() {
+    modules[0].absoluteRad = 1.2345;
+    modules[0].angle = Rotation2d.fromDegrees(3);
+    modules[3].absoluteRad = 6.1;
+    drive.periodic();
+
+    var lines = drive.wheelOffsetReport().lines().toList();
+
+    assertEquals(5, lines.size());
+    assertEquals(
+        "  FrontLeft: new Rotation2d(1.2345)  (reads 3.0 degrees with the offset it has now)",
+        lines.get(1));
+    assertTrue(lines.get(4).startsWith("  BackRight: new Rotation2d(6.1000)"), lines.get(4));
+  }
+
+  @Test
   void gyroAlertComesOnAfterTheDebounce() {
     drive.periodic();
     assertFalse(Drive.GYRO_ALERT.get());

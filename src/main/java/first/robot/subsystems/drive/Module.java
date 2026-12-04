@@ -72,6 +72,10 @@ class Module {
     return inputs.turnPosition;
   }
 
+  double getAbsoluteAngleRad() {
+    return inputs.turnAbsoluteRad;
+  }
+
   SwerveModulePosition getPosition() {
     return new SwerveModulePosition(inputs.drivePositionRad * wheelRadiusMeters, getAngle());
   }
