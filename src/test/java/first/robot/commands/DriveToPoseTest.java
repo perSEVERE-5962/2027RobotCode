@@ -10,13 +10,17 @@ import first.robot.config.RobotConfig;
 import first.robot.subsystems.drive.Drive;
 import first.robot.subsystems.drive.io.FakeGyroIO;
 import first.robot.subsystems.drive.io.FakeModuleIO;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Scheduler;
+import org.wpilib.hardware.hal.HAL;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Transform2d;
+import org.wpilib.simulation.SimHooks;
 
 class DriveToPoseTest {
   private final RobotConfig config = RobotConfig.forIdentity(RobotIdentity.SIM);
@@ -25,12 +29,24 @@ class DriveToPoseTest {
   private final Scheduler scheduler = Scheduler.createIndependentScheduler();
   private final Drive drive = new Drive(config, true, gyro, modules, scheduler);
 
+  @BeforeAll
+  static void startHal() {
+    assertTrue(HAL.initialize());
+  }
+
   @BeforeEach
   void enable() {
     FakeDriverStation.enableAuto();
+    // The timeout goes by the clock, so the tests move it one loop at a time.
+    SimHooks.pauseTiming();
     // The gyro is off so the heading follows what the fake wheels do.
     gyro.connected = false;
     drive.periodic();
+  }
+
+  @AfterEach
+  void resumeClock() {
+    SimHooks.resumeTiming();
   }
 
   private Command start(Pose2d goal, double timeoutSeconds) {
@@ -43,6 +59,7 @@ class DriveToPoseTest {
   private int runUntilDone(Command command, int maxLoops) {
     int loops = 0;
     do {
+      SimHooks.stepTiming(FakeModuleIO.LOOP_SECONDS);
       drive.periodic();
       scheduler.run();
       loops++;
@@ -110,6 +127,19 @@ class DriveToPoseTest {
 
     assertEquals(0.5 / FakeModuleIO.LOOP_SECONDS, loops, 2.0);
     assertFalse(scheduler.isScheduledOrRunning(command));
+    assertStopped();
+  }
+
+  // After a late loop the next one starts right away instead of making up the missed ones.
+  @Test
+  void aLateLoopDoesNotStretchTheTimeout() {
+    var command = start(new Pose2d(50, 0, Rotation2d.ZERO), 0.5);
+    runUntilDone(command, 5);
+
+    SimHooks.stepTiming(0.6);
+    int loops = runUntilDone(command, 500);
+
+    assertTrue(loops <= 2, "kept going for " + loops + " more loops");
     assertStopped();
   }
 

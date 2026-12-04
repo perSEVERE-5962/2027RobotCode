@@ -3,7 +3,6 @@ package first.robot.commands;
 import first.robot.config.RobotConfig.SpeedCaps;
 import first.robot.subsystems.drive.Drive;
 import java.util.function.Supplier;
-import org.littletonrobotics.junction.LoggedRobot;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.command3.Command;
 import org.wpilib.math.geometry.Pose2d;
@@ -29,8 +28,11 @@ public final class DriveToPose {
               Pose2d goal = target.get();
               Logger.recordOutput("DriveToPose/Goal", goal);
 
-              long timeoutLoops = Math.round(timeoutSeconds / LoggedRobot.defaultPeriodSecs);
-              for (long loop = 0; loop < timeoutLoops; loop++) {
+              // By the clock, not a loop count. After a late loop LoggedRobot starts the next one
+              // right away and skips the ones it missed, so counting loops would run long.
+              long startNs = Logger.getTimestamp();
+              long timeoutNs = Math.round(timeoutSeconds * 1e9);
+              while (Logger.getTimestamp() - startNs < timeoutNs) {
                 Pose2d pose = drive.getPose();
                 if (isAt(pose, goal)) {
                   break;
